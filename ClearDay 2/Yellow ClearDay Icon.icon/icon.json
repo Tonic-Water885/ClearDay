@@ -1,0 +1,74 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "extended-gray:1.00000,1.00000",
+      "display-p3:0.92055,0.92055,0.92055,1.00000"
+    ],
+    "orientation" : {
+      "start" : {
+        "x" : 0.5,
+        "y" : 0
+      },
+      "stop" : {
+        "x" : 0.5,
+        "y" : 0.7
+      }
+    }
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "blend-mode" : "normal",
+          "fill" : {
+            "solid" : "srgb:0.83005,0.77838,0.18089,1.00000"
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "DayTask App Icon (1) copy (1).png",
+          "name" : "DayTask App Icon (1) copy (1)",
+          "position" : {
+            "scale" : 1.05,
+            "translation-in-points" : [
+              14.1,
+              9.7578125
+            ]
+          }
+        },
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "srgb:0.90415,0.90506,0.38820,1.00000",
+              "srgb:0.71088,0.63031,0.09340,1.00000"
+            ]
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "DayTask App Icon (1) copy 2.png",
+          "name" : "DayTask App Icon (1) copy 2",
+          "position" : {
+            "scale" : 1.05,
+            "translation-in-points" : [
+              13.807861328125,
+              8.21636962890625
+            ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}

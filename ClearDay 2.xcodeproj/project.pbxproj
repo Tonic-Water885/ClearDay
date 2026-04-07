@@ -1,0 +1,782 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		04323CB02F376B3500D05281 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04323CAF2F376B3400D05281 /* SettingsView.swift */; };
+		04323CB22F376F2E00D05281 /* QuickMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04323CB12F376F2E00D05281 /* QuickMenuView.swift */; };
+		04590DCF2F38932E009DF093 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 04590DCE2F38932E009DF093 /* WidgetKit.framework */; };
+		04590DD12F38932E009DF093 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 04590DD02F38932E009DF093 /* SwiftUI.framework */; };
+		04590DE22F389330009DF093 /* ClearDayWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 04590DCC2F38932E009DF093 /* ClearDayWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		04590DF52F389C58009DF093 /* WidgetSharedStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04590DF42F389C58009DF093 /* WidgetSharedStore.swift */; };
+		04A268502F352E3300AF1D53 /* DayModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04A2684F2F352E3300AF1D53 /* DayModels.swift */; };
+		04A268522F352E4100AF1D53 /* CalendarEventStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04A268512F352E4100AF1D53 /* CalendarEventStore.swift */; };
+		04A268542F352E8A00AF1D53 /* DayTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04A268532F352E8A00AF1D53 /* DayTimelineView.swift */; };
+		04B75B5F2F3BE11F00EDE929 /* RemindersStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04B75B5E2F3BE11C00EDE929 /* RemindersStore.swift */; };
+		04E0BE462F3548FC00F479B5 /* TodoHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0BE452F3548FB00F479B5 /* TodoHomeView.swift */; };
+		04E0BE482F35CCBF00F479B5 /* TaskStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0BE472F35CCBF00F479B5 /* TaskStore.swift */; };
+		04E0BE4A2F3645FD00F479B5 /* FocusTimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04E0BE492F3645FD00F479B5 /* FocusTimerView.swift */; };
+		D4328CC32F3F744B008B5383 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4328CC22F3F744A008B5383 /* OnboardingView.swift */; };
+		D4328CC92F3F8CB3008B5383 /* MonthPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4328CC82F3F8CB3008B5383 /* MonthPickerView.swift */; };
+		D46392BD2F74997800A9D0FD /* PremiumManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46392BC2F74997800A9D0FD /* PremiumManager.swift */; };
+		D46392BF2F7499AC00A9D0FD /* PremiumPaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46392BE2F7499AC00A9D0FD /* PremiumPaywallView.swift */; };
+		D46392C12F749E1400A9D0FD /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D46392C02F749E1400A9D0FD /* StoreKit.framework */; };
+		D46392C32F74A48500A9D0FD /* AppThemePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46392C22F74A48500A9D0FD /* AppThemePalette.swift */; };
+		D4AA6CF72F4B390000FC8C80 /* WatchSyncModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4AA6CF62F4B38FF00FC8C80 /* WatchSyncModels.swift */; };
+		D4C96BE92F49E2DB00D284DE /* ClearDay Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = D4C96BDF2F49E2DA00D284DE /* ClearDay Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		04590DE02F389330009DF093 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 04A268372F34D71800AF1D53 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 04590DCB2F38932E009DF093;
+			remoteInfo = ClearDayWidgetsExtension;
+		};
+		D4C96BE72F49E2DB00D284DE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 04A268372F34D71800AF1D53 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D4C96BDE2F49E2DA00D284DE;
+			remoteInfo = "ClearDay Watch App";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		04590DE72F389330009DF093 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				04590DE22F389330009DF093 /* ClearDayWidgetsExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4C96BEA2F49E2DB00D284DE /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				D4C96BE92F49E2DB00D284DE /* ClearDay Watch App.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		04323CAF2F376B3400D05281 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		04323CB12F376F2E00D05281 /* QuickMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickMenuView.swift; sourceTree = "<group>"; };
+		04590DCC2F38932E009DF093 /* ClearDayWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ClearDayWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		04590DCE2F38932E009DF093 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		04590DD02F38932E009DF093 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		04590DF12F3893A3009DF093 /* ClearDayWidgetsExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ClearDayWidgetsExtension.entitlements; sourceTree = "<group>"; };
+		04590DF42F389C58009DF093 /* WidgetSharedStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSharedStore.swift; sourceTree = "<group>"; };
+		04A2683F2F34D71800AF1D53 /* ClearDay 2.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "ClearDay 2.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		04A2684F2F352E3300AF1D53 /* DayModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayModels.swift; sourceTree = "<group>"; };
+		04A268512F352E4100AF1D53 /* CalendarEventStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarEventStore.swift; sourceTree = "<group>"; };
+		04A268532F352E8A00AF1D53 /* DayTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayTimelineView.swift; sourceTree = "<group>"; };
+		04B75B5E2F3BE11C00EDE929 /* RemindersStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemindersStore.swift; sourceTree = "<group>"; };
+		04E0BE452F3548FB00F479B5 /* TodoHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodoHomeView.swift; sourceTree = "<group>"; };
+		04E0BE472F35CCBF00F479B5 /* TaskStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStore.swift; sourceTree = "<group>"; };
+		04E0BE492F3645FD00F479B5 /* FocusTimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusTimerView.swift; sourceTree = "<group>"; };
+		D4328CC22F3F744A008B5383 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		D4328CC82F3F8CB3008B5383 /* MonthPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthPickerView.swift; sourceTree = "<group>"; };
+		D46392BC2F74997800A9D0FD /* PremiumManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumManager.swift; sourceTree = "<group>"; };
+		D46392BE2F7499AC00A9D0FD /* PremiumPaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumPaywallView.swift; sourceTree = "<group>"; };
+		D46392C02F749E1400A9D0FD /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
+		D46392C22F74A48500A9D0FD /* AppThemePalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppThemePalette.swift; sourceTree = "<group>"; };
+		D4AA6CF62F4B38FF00FC8C80 /* WatchSyncModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSyncModels.swift; sourceTree = "<group>"; };
+		D4C96BDF2F49E2DA00D284DE /* ClearDay Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "ClearDay Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		04590DE32F389330009DF093 /* Exceptions for "ClearDayWidgets" folder in "ClearDayWidgetsExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 04590DCB2F38932E009DF093 /* ClearDayWidgetsExtension */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		04590DD22F38932E009DF093 /* ClearDayWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				04590DE32F389330009DF093 /* Exceptions for "ClearDayWidgets" folder in "ClearDayWidgetsExtension" target */,
+			);
+			path = ClearDayWidgets;
+			sourceTree = "<group>";
+		};
+		04A268412F34D71800AF1D53 /* ClearDay 2 */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "ClearDay 2";
+			sourceTree = "<group>";
+		};
+		D4C96BE02F49E2DA00D284DE /* ClearDay Watch App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "ClearDay Watch App";
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		04590DC92F38932E009DF093 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				04590DD12F38932E009DF093 /* SwiftUI.framework in Frameworks */,
+				04590DCF2F38932E009DF093 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		04A2683C2F34D71800AF1D53 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D46392C12F749E1400A9D0FD /* StoreKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4C96BDC2F49E2DA00D284DE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		04590DCD2F38932E009DF093 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				D46392C02F749E1400A9D0FD /* StoreKit.framework */,
+				04590DCE2F38932E009DF093 /* WidgetKit.framework */,
+				04590DD02F38932E009DF093 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		04A268362F34D71800AF1D53 = {
+			isa = PBXGroup;
+			children = (
+				04590DF12F3893A3009DF093 /* ClearDayWidgetsExtension.entitlements */,
+				04A268412F34D71800AF1D53 /* ClearDay 2 */,
+				04590DD22F38932E009DF093 /* ClearDayWidgets */,
+				D4C96BE02F49E2DA00D284DE /* ClearDay Watch App */,
+				04590DCD2F38932E009DF093 /* Frameworks */,
+				04A268402F34D71800AF1D53 /* Products */,
+				04A2684F2F352E3300AF1D53 /* DayModels.swift */,
+				04A268512F352E4100AF1D53 /* CalendarEventStore.swift */,
+				04A268532F352E8A00AF1D53 /* DayTimelineView.swift */,
+				04E0BE452F3548FB00F479B5 /* TodoHomeView.swift */,
+				04E0BE472F35CCBF00F479B5 /* TaskStore.swift */,
+				04E0BE492F3645FD00F479B5 /* FocusTimerView.swift */,
+				04323CAF2F376B3400D05281 /* SettingsView.swift */,
+				04323CB12F376F2E00D05281 /* QuickMenuView.swift */,
+				04590DF42F389C58009DF093 /* WidgetSharedStore.swift */,
+				04B75B5E2F3BE11C00EDE929 /* RemindersStore.swift */,
+				D4328CC22F3F744A008B5383 /* OnboardingView.swift */,
+				D4328CC82F3F8CB3008B5383 /* MonthPickerView.swift */,
+				D4AA6CF62F4B38FF00FC8C80 /* WatchSyncModels.swift */,
+				D46392BC2F74997800A9D0FD /* PremiumManager.swift */,
+				D46392BE2F7499AC00A9D0FD /* PremiumPaywallView.swift */,
+				D46392C22F74A48500A9D0FD /* AppThemePalette.swift */,
+			);
+			sourceTree = "<group>";
+		};
+		04A268402F34D71800AF1D53 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				04A2683F2F34D71800AF1D53 /* ClearDay 2.app */,
+				04590DCC2F38932E009DF093 /* ClearDayWidgetsExtension.appex */,
+				D4C96BDF2F49E2DA00D284DE /* ClearDay Watch App.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		04590DCB2F38932E009DF093 /* ClearDayWidgetsExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 04590DE42F389330009DF093 /* Build configuration list for PBXNativeTarget "ClearDayWidgetsExtension" */;
+			buildPhases = (
+				04590DC82F38932E009DF093 /* Sources */,
+				04590DC92F38932E009DF093 /* Frameworks */,
+				04590DCA2F38932E009DF093 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				04590DD22F38932E009DF093 /* ClearDayWidgets */,
+			);
+			name = ClearDayWidgetsExtension;
+			packageProductDependencies = (
+			);
+			productName = ClearDayWidgetsExtension;
+			productReference = 04590DCC2F38932E009DF093 /* ClearDayWidgetsExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		04A2683E2F34D71800AF1D53 /* ClearDay 2 */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 04A2684A2F34D71D00AF1D53 /* Build configuration list for PBXNativeTarget "ClearDay 2" */;
+			buildPhases = (
+				04A2683B2F34D71800AF1D53 /* Sources */,
+				04A2683C2F34D71800AF1D53 /* Frameworks */,
+				04A2683D2F34D71800AF1D53 /* Resources */,
+				04590DE72F389330009DF093 /* Embed Foundation Extensions */,
+				D4C96BEA2F49E2DB00D284DE /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				04590DE12F389330009DF093 /* PBXTargetDependency */,
+				D4C96BE82F49E2DB00D284DE /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				04A268412F34D71800AF1D53 /* ClearDay 2 */,
+			);
+			name = "ClearDay 2";
+			packageProductDependencies = (
+			);
+			productName = "ClearDay 2";
+			productReference = 04A2683F2F34D71800AF1D53 /* ClearDay 2.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D4C96BDE2F49E2DA00D284DE /* ClearDay Watch App */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D4C96BED2F49E2DB00D284DE /* Build configuration list for PBXNativeTarget "ClearDay Watch App" */;
+			buildPhases = (
+				D4C96BDB2F49E2DA00D284DE /* Sources */,
+				D4C96BDC2F49E2DA00D284DE /* Frameworks */,
+				D4C96BDD2F49E2DA00D284DE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D4C96BE02F49E2DA00D284DE /* ClearDay Watch App */,
+			);
+			name = "ClearDay Watch App";
+			packageProductDependencies = (
+			);
+			productName = "ClearDay Watch App";
+			productReference = D4C96BDF2F49E2DA00D284DE /* ClearDay Watch App.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		04A268372F34D71800AF1D53 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2630;
+				LastUpgradeCheck = 2630;
+				TargetAttributes = {
+					04590DCB2F38932E009DF093 = {
+						CreatedOnToolsVersion = 26.3;
+					};
+					04A2683E2F34D71800AF1D53 = {
+						CreatedOnToolsVersion = 26.3;
+					};
+					D4C96BDE2F49E2DA00D284DE = {
+						CreatedOnToolsVersion = 26.3;
+					};
+				};
+			};
+			buildConfigurationList = 04A2683A2F34D71800AF1D53 /* Build configuration list for PBXProject "ClearDay 2" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 04A268362F34D71800AF1D53;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 04A268402F34D71800AF1D53 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				04A2683E2F34D71800AF1D53 /* ClearDay 2 */,
+				04590DCB2F38932E009DF093 /* ClearDayWidgetsExtension */,
+				D4C96BDE2F49E2DA00D284DE /* ClearDay Watch App */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		04590DCA2F38932E009DF093 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		04A2683D2F34D71800AF1D53 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4C96BDD2F49E2DA00D284DE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		04590DC82F38932E009DF093 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		04A2683B2F34D71800AF1D53 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				04A268522F352E4100AF1D53 /* CalendarEventStore.swift in Sources */,
+				D46392BD2F74997800A9D0FD /* PremiumManager.swift in Sources */,
+				D4328CC92F3F8CB3008B5383 /* MonthPickerView.swift in Sources */,
+				04323CB02F376B3500D05281 /* SettingsView.swift in Sources */,
+				04A268502F352E3300AF1D53 /* DayModels.swift in Sources */,
+				04A268542F352E8A00AF1D53 /* DayTimelineView.swift in Sources */,
+				04E0BE4A2F3645FD00F479B5 /* FocusTimerView.swift in Sources */,
+				D4AA6CF72F4B390000FC8C80 /* WatchSyncModels.swift in Sources */,
+				04590DF52F389C58009DF093 /* WidgetSharedStore.swift in Sources */,
+				04E0BE462F3548FC00F479B5 /* TodoHomeView.swift in Sources */,
+				04B75B5F2F3BE11F00EDE929 /* RemindersStore.swift in Sources */,
+				D46392BF2F7499AC00A9D0FD /* PremiumPaywallView.swift in Sources */,
+				04E0BE482F35CCBF00F479B5 /* TaskStore.swift in Sources */,
+				D4328CC32F3F744B008B5383 /* OnboardingView.swift in Sources */,
+				04323CB22F376F2E00D05281 /* QuickMenuView.swift in Sources */,
+				D46392C32F74A48500A9D0FD /* AppThemePalette.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4C96BDB2F49E2DA00D284DE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		04590DE12F389330009DF093 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 04590DCB2F38932E009DF093 /* ClearDayWidgetsExtension */;
+			targetProxy = 04590DE02F389330009DF093 /* PBXContainerItemProxy */;
+		};
+		D4C96BE82F49E2DB00D284DE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D4C96BDE2F49E2DA00D284DE /* ClearDay Watch App */;
+			targetProxy = D4C96BE72F49E2DB00D284DE /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		04590DE52F389330009DF093 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = ClearDayWidgetsExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = DKVZ77CB2K;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ClearDayWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ClearDayWidgets;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jgarrett.ClearDay.ClearDayWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		04590DE62F389330009DF093 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = ClearDayWidgetsExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = DKVZ77CB2K;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ClearDayWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ClearDayWidgets;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jgarrett.ClearDay.ClearDayWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		04A268482F34D71D00AF1D53 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = DKVZ77CB2K;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		04A268492F34D71D00AF1D53 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = DKVZ77CB2K;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		04A2684B2F34D71D00AF1D53 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "Green ClearDay Icon Orange ClearDay Icon Pink ClearDay Icon Purple ClearDay Icon Yellow ClearDay Icon";
+				ASSETCATALOG_COMPILER_APPICON_NAME = "Blue ClearDay Icon";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = "ClearDay 2/ClearDay 2.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = DKVZ77CB2K;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ClearDay;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "Clear​Day needs access to your calendars to show events in your daily timeline.";
+				INFOPLIST_KEY_NSRemindersUsageDescription = "ClearDay needs access to Reminders to show your tasks.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jgarrett.ClearDay;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		04A2684C2F34D71D00AF1D53 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "Green ClearDay Icon Orange ClearDay Icon Pink ClearDay Icon Purple ClearDay Icon Yellow ClearDay Icon";
+				ASSETCATALOG_COMPILER_APPICON_NAME = "Blue ClearDay Icon";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = "ClearDay 2/ClearDay 2.entitlements";
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = DKVZ77CB2K;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ClearDay;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "Clear​Day needs access to your calendars to show events in your daily timeline.";
+				INFOPLIST_KEY_NSRemindersUsageDescription = "ClearDay needs access to Reminders to show your tasks.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jgarrett.ClearDay;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D4C96BEB2F49E2DB00D284DE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "Blue ClearDay Icon";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = "ClearDay Watch App/ClearDay Watch App.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = DKVZ77CB2K;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ClearDay;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.jgarrett.ClearDay;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jgarrett.ClearDay.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		D4C96BEC2F49E2DB00D284DE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "Blue ClearDay Icon";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = "ClearDay Watch App/ClearDay Watch App.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = DKVZ77CB2K;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = ClearDay;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.jgarrett.ClearDay;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jgarrett.ClearDay.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		04590DE42F389330009DF093 /* Build configuration list for PBXNativeTarget "ClearDayWidgetsExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				04590DE52F389330009DF093 /* Debug */,
+				04590DE62F389330009DF093 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		04A2683A2F34D71800AF1D53 /* Build configuration list for PBXProject "ClearDay 2" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				04A268482F34D71D00AF1D53 /* Debug */,
+				04A268492F34D71D00AF1D53 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		04A2684A2F34D71D00AF1D53 /* Build configuration list for PBXNativeTarget "ClearDay 2" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				04A2684B2F34D71D00AF1D53 /* Debug */,
+				04A2684C2F34D71D00AF1D53 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D4C96BED2F49E2DB00D284DE /* Build configuration list for PBXNativeTarget "ClearDay Watch App" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D4C96BEB2F49E2DB00D284DE /* Debug */,
+				D4C96BEC2F49E2DB00D284DE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 04A268372F34D71800AF1D53 /* Project object */;
+}
