@@ -1,6 +1,7 @@
 import SwiftUI
 import UserNotifications
 import UIKit
+import EventKit
 
 struct OnboardingView: View {
     @Binding var isPresented: Bool
@@ -15,6 +16,10 @@ struct OnboardingView: View {
     @AppStorage("showOnboarding") private var showOnboarding = false
 
     @State private var stepIndex = 0
+    @State private var didRequestCalendarAccess = false
+    @State private var didRequestRemindersAccess = false
+    @State private var isRequestingCalendarAccess = false
+    @State private var isRequestingRemindersAccess = false
     private enum Step {
         case welcome
         case calendarFeature
@@ -39,6 +44,14 @@ struct OnboardingView: View {
     private var currentStep: Step {
         let clamped = min(max(stepIndex, 0), steps.count - 1)
         return steps[clamped]
+    }
+
+    private var showsCalendarSelection: Bool {
+        didRequestCalendarAccess || !calendarStore.calendarOptions.isEmpty
+    }
+
+    private var showsRemindersSelection: Bool {
+        didRequestRemindersAccess || !remindersStore.reminderOptions.isEmpty
     }
 
     var body: some View {
@@ -84,6 +97,7 @@ struct OnboardingView: View {
         .onAppear {
             stepIndex = 0
             clampStepIndex()
+            refreshAuthorizedSelectionsIfNeeded()
         }
         .onChange(of: enabledTodos) { _, _ in
             clampStepIndex()
@@ -165,29 +179,37 @@ struct OnboardingView: View {
                     }
                 )
             } else if currentStep == .calendarPermission {
-                permissionButtons(
-                    allowTitle: "Allow Calendar",
-                    skipTitle: "Don't Allow",
-                    onAllow: {
-                        requestCalendarPermission()
-                        advance()
-                    },
-                    onSkip: {
-                        advance()
-                    }
-                )
+                if showsCalendarSelection {
+                    onboardingNavigationButtons
+                } else {
+                    permissionButtons(
+                        allowTitle: isRequestingCalendarAccess ? "Connecting..." : "Allow Calendar",
+                        skipTitle: "Don't Allow",
+                        isAllowDisabled: isRequestingCalendarAccess,
+                        onAllow: {
+                            requestCalendarPermission()
+                        },
+                        onSkip: {
+                            advance()
+                        }
+                    )
+                }
             } else if currentStep == .remindersPermission {
-                permissionButtons(
-                    allowTitle: "Allow Reminders",
-                    skipTitle: "Don't Allow",
-                    onAllow: {
-                        requestRemindersPermission()
-                        advance()
-                    },
-                    onSkip: {
-                        advance()
-                    }
-                )
+                if showsRemindersSelection {
+                    onboardingNavigationButtons
+                } else {
+                    permissionButtons(
+                        allowTitle: isRequestingRemindersAccess ? "Connecting..." : "Allow Reminders",
+                        skipTitle: "Don't Allow",
+                        isAllowDisabled: isRequestingRemindersAccess,
+                        onAllow: {
+                            requestRemindersPermission()
+                        },
+                        onSkip: {
+                            advance()
+                        }
+                    )
+                }
             } else if currentStep == .finish {
                 Button(action: finishOnboarding) {
                     Text("Finish")
@@ -204,18 +226,6 @@ struct OnboardingView: View {
                 .buttonStyle(.plain)
                 .padding(.horizontal, 48)
             } else {
-                if currentStep == .calendarFeature {
-                    Toggle("Turn Calendar On", isOn: featureToggleBinding(for: .calendar))
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .tint(Color.blue)
-                        .padding(.horizontal, 32)
-                } else if currentStep == .todoFeature {
-                    Toggle("Turn To-do List On", isOn: featureToggleBinding(for: .todos))
-                        .font(.system(size: 16, weight: .semibold, design: .rounded))
-                        .tint(Color.blue)
-                        .padding(.horizontal, 32)
-                }
-
                 Button(action: {
                     advance()
                 }) {
@@ -234,7 +244,7 @@ struct OnboardingView: View {
                 .padding(.horizontal, 32)
             }
 
-            if stepIndex > 0 {
+            if stepIndex > 0 && !usesInlineBackButton(for: currentStep) {
                 Button(action: goBack) {
                     Text("Back")
                         .font(.system(size: 15, weight: .semibold, design: .rounded))
@@ -323,6 +333,34 @@ struct OnboardingView: View {
                 "Choose which calendars appear.",
                 "You can change selections later."
             ])
+
+            if showsCalendarSelection {
+                onboardingSelectionCard(
+                    title: "Choose calendars",
+                    subtitle: calendarStore.calendarOptions.isEmpty
+                        ? "No calendars are available yet. If you allowed access, they will appear here."
+                        : "Only enabled calendars will appear in your ClearDay timeline."
+                ) {
+                    if calendarStore.calendarOptions.isEmpty {
+                        onboardingEmptySelectionState(
+                            title: "No calendars to show",
+                            systemName: "calendar.badge.exclamationmark"
+                        )
+                    } else {
+                        ForEach(calendarStore.calendarOptions) { option in
+                            onboardingToggleRow(
+                                title: option.title,
+                                color: option.color,
+                                isOn: Binding(
+                                    get: { calendarStore.selectedCalendarIDs.contains(option.id) },
+                                    set: { calendarStore.setSelectedCalendar(option.id, isOn: $0) }
+                                ),
+                                showsDivider: option.id != calendarStore.calendarOptions.last?.id
+                            )
+                        }
+                    }
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -334,6 +372,34 @@ struct OnboardingView: View {
                 "Auto-map them into priorities.",
                 "You can change selections later."
             ])
+
+            if showsRemindersSelection {
+                onboardingSelectionCard(
+                    title: "Choose reminder lists",
+                    subtitle: remindersStore.reminderOptions.isEmpty
+                        ? "No reminder lists are available yet. If you allowed access, they will appear here."
+                        : "Only enabled lists will sync into your ClearDay to-do view."
+                ) {
+                    if remindersStore.reminderOptions.isEmpty {
+                        onboardingEmptySelectionState(
+                            title: "No reminder lists to show",
+                            systemName: "list.bullet.clipboard"
+                        )
+                    } else {
+                        ForEach(remindersStore.reminderOptions) { option in
+                            onboardingToggleRow(
+                                title: option.title,
+                                color: option.color,
+                                isOn: Binding(
+                                    get: { remindersStore.selectedReminderListIDs.contains(option.id) },
+                                    set: { remindersStore.setSelectedList(option.id, isOn: $0) }
+                                ),
+                                showsDivider: option.id != remindersStore.reminderOptions.last?.id
+                            )
+                        }
+                    }
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -405,6 +471,7 @@ struct OnboardingView: View {
     private func permissionButtons(
         allowTitle: String,
         skipTitle: String,
+        isAllowDisabled: Bool = false,
         onAllow: @escaping () -> Void,
         onSkip: @escaping () -> Void
     ) -> some View {
@@ -437,8 +504,128 @@ struct OnboardingView: View {
                     .glassEffect(.regular, in: .capsule)
             }
             .buttonStyle(.plain)
+            .disabled(isAllowDisabled)
+            .opacity(isAllowDisabled ? 0.72 : 1)
         }
         .padding(.horizontal, 24)
+    }
+
+    private var onboardingNavigationButtons: some View {
+        VStack(spacing: 12) {
+            Button(action: advance) {
+                Text("Next")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .background(
+                        Capsule()
+                            .fill(Color.blue)
+                    )
+                    .foregroundColor(.white)
+                    .glassEffect(.regular, in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 32)
+
+            Button(action: goBack) {
+                Text("Back")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .frame(maxWidth: 180)
+                    .padding(.vertical, 10)
+                    .background(
+                        Capsule()
+                            .fill(colorScheme == .dark ? Color.white.opacity(0.12) : Color.white.opacity(0.85))
+                    )
+                    .foregroundStyle(colorScheme == .dark ? Color.white : Color.blue)
+                    .glassEffect(.regular, in: .capsule)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func usesInlineBackButton(for step: Step) -> Bool {
+        switch step {
+        case .calendarPermission:
+            return showsCalendarSelection
+        case .remindersPermission:
+            return showsRemindersSelection
+        default:
+            return false
+        }
+    }
+
+    private func onboardingSelectionCard<Content: View>(
+        title: String,
+        subtitle: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 18, weight: .semibold, design: .rounded))
+                Text(subtitle)
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+            }
+
+            VStack(spacing: 0) {
+                content()
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.78))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.55), lineWidth: 1)
+            )
+        }
+    }
+
+    private func onboardingToggleRow(
+        title: String,
+        color: Color,
+        isOn: Binding<Bool>,
+        showsDivider: Bool
+    ) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: 12) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 10, height: 10)
+
+                Text(title)
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary)
+            }
+            .padding(.vertical, 4)
+        }
+        .toggleStyle(.switch)
+        .tint(Color.blue)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Color.clear)
+        .overlay(alignment: .bottom) {
+            if showsDivider {
+                Rectangle()
+                    .fill(Color.white.opacity(colorScheme == .dark ? 0.08 : 0.45))
+                    .frame(height: 1)
+                    .padding(.leading, 38)
+            }
+        }
+    }
+
+    private func onboardingEmptySelectionState(title: String, systemName: String) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: systemName)
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.secondary)
+            Text(title)
+                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
     }
 
     private func advance() {
@@ -465,6 +652,24 @@ struct OnboardingView: View {
         isPresented = false
     }
 
+    private func refreshAuthorizedSelectionsIfNeeded() {
+        let calendarStatus = EKEventStore.authorizationStatus(for: .event)
+        if calendarStatus == .authorized || calendarStatus == .fullAccess || calendarStatus == .writeOnly {
+            didRequestCalendarAccess = true
+            _Concurrency.Task {
+                await calendarStore.requestAccessIfNeeded()
+            }
+        }
+
+        let remindersStatus = EKEventStore.authorizationStatus(for: .reminder)
+        if remindersStatus == .authorized || remindersStatus == .fullAccess || remindersStatus == .writeOnly {
+            didRequestRemindersAccess = true
+            _Concurrency.Task {
+                await remindersStore.requestAccessIfNeeded()
+            }
+        }
+    }
+
     private func bulletList(_ items: [String]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(items, id: \.self) { item in
@@ -476,44 +681,32 @@ struct OnboardingView: View {
         }
     }
 
-    private enum FeatureToggle {
-        case calendar
-        case todos
-    }
-
-    private func featureToggleBinding(for feature: FeatureToggle) -> Binding<Bool> {
-        Binding(
-            get: {
-                switch feature {
-                case .calendar:
-                    return enabledCalendar
-                case .todos:
-                    return enabledTodos
-                }
-            },
-            set: { newValue in
-                let enabledCount = [enabledCalendar, enabledTodos].filter { $0 }.count
-                if !newValue && enabledCount <= 1 { return }
-                switch feature {
-                case .calendar:
-                    enabledCalendar = newValue
-                case .todos:
-                    enabledTodos = newValue
-                }
-            }
-        )
-    }
-
     private func requestNotificationPermission() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in
         }
     }
 
     private func requestCalendarPermission() {
-        _Concurrency.Task { await calendarStore.requestAccessIfNeeded() }
+        guard !isRequestingCalendarAccess else { return }
+        isRequestingCalendarAccess = true
+        _Concurrency.Task {
+            await calendarStore.requestAccessIfNeeded()
+            await MainActor.run {
+                didRequestCalendarAccess = true
+                isRequestingCalendarAccess = false
+            }
+        }
     }
 
     private func requestRemindersPermission() {
-        _Concurrency.Task { await remindersStore.requestAccessIfNeeded() }
+        guard !isRequestingRemindersAccess else { return }
+        isRequestingRemindersAccess = true
+        _Concurrency.Task {
+            await remindersStore.requestAccessIfNeeded()
+            await MainActor.run {
+                didRequestRemindersAccess = true
+                isRequestingRemindersAccess = false
+            }
+        }
     }
 }

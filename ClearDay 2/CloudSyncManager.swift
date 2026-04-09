@@ -5,12 +5,25 @@ import Combine
 
 @MainActor
 final class CloudSyncManager: ObservableObject {
+    private enum RecordType {
+        static let task = "CDTask"
+        static let note = "CDTaskNote"
+        static let localEvent = "CDLocalEvent"
+        static let legacyTask = "Task"
+        static let legacyLocalEvent = "LocalEvent"
+    }
+
+    private enum Zone {
+        static let sync = "ClearDaySync"
+    }
+
     @Published var statusMessage: String? = nil
     @Published var isSyncing: Bool = false
     @Published var hasPendingChanges: Bool = false
     @Published var lastSyncDate: Date? = nil
     @Published var lastSyncSummary: String? = nil
     @Published var lastSyncError: String? = nil
+    @Published var lastSyncPhase: String? = nil
     @Published var lastAccountStatus: String? = nil
     private enum Keys {
         static let syncEnabled = "syncEnabled"
@@ -24,6 +37,10 @@ final class CloudSyncManager: ObservableObject {
     nonisolated static let containerIdentifier = "iCloud.com.jgarrett.clearday"
     private let container: CKContainer
     private let database: CKDatabase
+    private let syncZoneID = CKRecordZone.ID(zoneName: Zone.sync, ownerName: CKCurrentUserDefaultName)
+    private var preferredTaskRecordType = RecordType.task
+    private let preferredTaskNoteRecordType = RecordType.note
+    private var preferredLocalEventRecordType = RecordType.localEvent
 
     private weak var taskStore: TaskStore?
     private weak var localEventStore: LocalEventStore?
@@ -81,9 +98,10 @@ final class CloudSyncManager: ObservableObject {
             let accountStatus = try await container.accountStatus()
             lastAccountStatus = accountStatusLabel(accountStatus)
             if accountStatus == .available {
-                let taskRecords = try await fetchAllRecords(recordType: "Task")
-                let eventRecords = try await fetchAllRecords(recordType: "LocalEvent")
-                let recordNames = taskRecords.map(\.recordID.recordName) + eventRecords.map(\.recordID.recordName)
+                let taskRecords = try await fetchAllTaskRecords()
+                let noteRecords = try await fetchAllTaskNotes()
+                let eventRecords = try await fetchAllEventRecords()
+                let recordNames = taskRecords.map(\.recordID.recordName) + noteRecords.map(\.recordID.recordName) + eventRecords.map(\.recordID.recordName)
                 if !recordNames.isEmpty {
                     try await deleteRecords(recordNames: recordNames)
                 }
@@ -140,9 +158,11 @@ final class CloudSyncManager: ObservableObject {
                 return
             }
 
+            try await ensureSyncZoneExists()
+
             let now = Date()
             let day = Calendar.current.startOfDay(for: now)
-            let seedTask = Task(
+            let recurringSeedTask = Task(
                 id: UUID(),
                 title: "Seed Task",
                 priority: .high,
@@ -151,6 +171,21 @@ final class CloudSyncManager: ObservableObject {
                 isCarriedOver: false,
                 createdAt: now,
                 dueDate: Calendar.current.date(byAdding: .day, value: 1, to: now),
+                repeatRule: .daily,
+                repeatAnchorDate: day,
+                recurrenceID: UUID(),
+                lineageID: UUID(),
+                updatedAt: now,
+                isDeleted: false
+            )
+            let reminderSeedTask = Task(
+                id: UUID(),
+                title: "Seed Reminder Task",
+                priority: .important,
+                isCompleted: false,
+                date: day,
+                isCarriedOver: false,
+                createdAt: now,
                 reminderID: "SeedReminder",
                 reminderListName: "Seed List",
                 updatedAt: now,
@@ -173,8 +208,19 @@ final class CloudSyncManager: ObservableObject {
                 updatedAt: now,
                 isDeleted: false
             )
+            let seedNote = TaskDayNote(
+                date: day,
+                text: "Seed note",
+                updatedAt: now,
+                isDeleted: false
+            )
 
-            try await upsert(records: [record(for: seedTask), record(for: seedEvent)])
+            try await upsert(records: [
+                record(for: recurringSeedTask, recordType: preferredTaskRecordType),
+                record(for: reminderSeedTask, recordType: preferredTaskRecordType),
+                record(for: seedNote),
+                record(for: seedEvent, recordType: preferredLocalEventRecordType)
+            ])
             setStatus("Seeded schema")
         } catch {
             setStatus(statusMessage(for: error))
@@ -207,6 +253,8 @@ final class CloudSyncManager: ObservableObject {
                 return
             }
 
+            try await ensureSyncZoneExists()
+
             var pushedTasks = 0
             var pulledTasks = 0
             var pushedEvents = 0
@@ -214,25 +262,42 @@ final class CloudSyncManager: ObservableObject {
 
             if mode == .full {
                 if isTasksSyncEnabled {
-                    pulledTasks = try await pullTasks()
+                    pulledTasks = try await runSyncPhase("Pull tasks") {
+                        try await pullTasks()
+                    }
                 }
                 if isEventsSyncEnabled {
-                    pulledEvents = try await pullEvents()
+                    pulledEvents = try await runSyncPhase("Pull events") {
+                        try await pullEvents()
+                    }
                 }
             }
 
             if isTasksSyncEnabled {
-                pushedTasks = try await pushTasks()
+                pushedTasks = try await runSyncPhase("Push tasks") {
+                    try await pushTasks()
+                }
+                let currentTaskIDs = dedupeTasks(taskStore?.localTasksForSync() ?? []).map { $0.id.uuidString }
+                try await runSyncPhase("Delete removed tasks") {
+                    try await deleteRemovedRecords(currentIDs: currentTaskIDs, key: Keys.lastSyncedTaskIDs)
+                }
             }
 
             if isEventsSyncEnabled {
-                pushedEvents = try await pushEvents()
+                pushedEvents = try await runSyncPhase("Push events") {
+                    try await pushEvents()
+                }
+                let currentEventIDs = localEventStore?.localEventsForSync().map { $0.id.uuidString } ?? []
+                try await runSyncPhase("Delete removed events") {
+                    try await deleteRemovedRecords(currentIDs: currentEventIDs, key: Keys.lastSyncedEventIDs)
+                }
             }
 
             updateLastSyncedIDs()
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Keys.lastSyncTime)
             lastSyncDate = Date()
             lastSyncError = nil
+            lastSyncPhase = nil
             if mode == .full {
                 hasCompletedInitialSync = true
             }
@@ -270,16 +335,19 @@ final class CloudSyncManager: ObservableObject {
     private func pushTasks() async throws -> Int {
         guard let taskStore else { return 0 }
         let tasks = dedupeTasks(taskStore.localTasksForSync())
-        try await upsert(records: tasks.map { record(for: $0) })
+        try await upsertTaskRecords(tasks)
+        try await upsertTaskNoteRecords(taskStore.localNotesForSync())
         return tasks.count
     }
 
     private func pullTasks() async throws -> Int {
         guard let taskStore else { return 0 }
-        let records = try await fetchAllRecords(recordType: "Task")
+        let records = try await fetchAllTaskRecords()
         let tasks = records.compactMap { task(from: $0) }
+        let notes = try await fetchAllTaskNotes().compactMap { note(from: $0) }
         isApplyingRemoteChanges = true
         taskStore.reconcileSyncedTasks(tasks)
+        taskStore.reconcileSyncedNotes(notes)
         isApplyingRemoteChanges = false
         return tasks.count
     }
@@ -287,13 +355,13 @@ final class CloudSyncManager: ObservableObject {
     private func pushEvents() async throws -> Int {
         guard let localEventStore else { return 0 }
         let events = localEventStore.localEventsForSync()
-        try await upsert(records: events.map { record(for: $0) })
+        try await upsertLocalEventRecords(events)
         return events.count
     }
 
     private func pullEvents() async throws -> Int {
         guard let localEventStore else { return 0 }
-        let records = try await fetchAllRecords(recordType: "LocalEvent")
+        let records = try await fetchAllEventRecords()
         let events = records.compactMap { localEvent(from: $0) }
         isApplyingRemoteChanges = true
         localEventStore.replaceSyncedEvents(events)
@@ -307,6 +375,37 @@ final class CloudSyncManager: ObservableObject {
         let batches = uniqueRecords.chunked(into: 200)
         for batch in batches {
             try await modifyWithConflictResolution(records: batch)
+        }
+    }
+
+    private func upsertTaskRecords(_ tasks: [Task]) async throws {
+        guard !tasks.isEmpty else { return }
+        do {
+            try await upsert(records: tasks.map { record(for: $0, recordType: preferredTaskRecordType) })
+        } catch {
+            guard shouldFallbackRecordType(error), preferredTaskRecordType != RecordType.legacyTask else {
+                throw error
+            }
+            preferredTaskRecordType = RecordType.legacyTask
+            try await upsert(records: tasks.map { record(for: $0, recordType: preferredTaskRecordType) })
+        }
+    }
+
+    private func upsertTaskNoteRecords(_ notes: [TaskDayNote]) async throws {
+        guard !notes.isEmpty else { return }
+        try await upsert(records: notes.map(record(for:)))
+    }
+
+    private func upsertLocalEventRecords(_ events: [DayEvent]) async throws {
+        guard !events.isEmpty else { return }
+        do {
+            try await upsert(records: events.map { record(for: $0, recordType: preferredLocalEventRecordType) })
+        } catch {
+            guard shouldFallbackRecordType(error), preferredLocalEventRecordType != RecordType.legacyLocalEvent else {
+                throw error
+            }
+            preferredLocalEventRecordType = RecordType.legacyLocalEvent
+            try await upsert(records: events.map { record(for: $0, recordType: preferredLocalEventRecordType) })
         }
     }
 
@@ -344,7 +443,20 @@ final class CloudSyncManager: ObservableObject {
                 case .success:
                     continuation.resume(returning: ())
                 case .failure(let error):
-                    continuation.resume(throwing: error)
+                    if let ckError = error as? CKError, ckError.code == .invalidArguments {
+                        let details = self.invalidRecordDetails(for: records)
+                        let enriched = NSError(
+                            domain: CKError.errorDomain,
+                            code: ckError.errorCode,
+                            userInfo: (ckError as NSError).userInfo.merging([
+                                NSLocalizedDescriptionKey: "Invalid arguments while saving records",
+                                "CloudSyncRecordDetails": details
+                            ]) { current, _ in current }
+                        )
+                        continuation.resume(throwing: enriched)
+                    } else {
+                        continuation.resume(throwing: error)
+                    }
                 }
             }
 
@@ -372,7 +484,7 @@ final class CloudSyncManager: ObservableObject {
     }
 
     private func deleteRecords(recordNames: [String]) async throws {
-        let ids = recordNames.map { CKRecord.ID(recordName: $0) }
+        let ids = recordNames.map { CKRecord.ID(recordName: $0, zoneID: syncZoneID) }
         let batches = ids.chunked(into: 200)
         for batch in batches {
             let _ = try await database.modifyRecords(saving: [], deleting: batch)
@@ -380,60 +492,46 @@ final class CloudSyncManager: ObservableObject {
     }
 
     private func fetchAllRecords(recordType: String) async throws -> [CKRecord] {
-        var results: [CKRecord] = []
-        var cursor: CKQueryOperation.Cursor?
-
-        repeat {
-            let operation: CKQueryOperation
-            if let cursor {
-                operation = CKQueryOperation(cursor: cursor)
-            } else {
-                let query = CKQuery(recordType: recordType, predicate: predicateForRecordType(recordType))
-                operation = CKQueryOperation(query: query)
-            }
-
-            operation.resultsLimit = 200
-
-            do {
-                let (nextCursor, batchRecords) = try await execute(operation: operation)
-                results.append(contentsOf: batchRecords)
-                cursor = nextCursor
-            } catch {
-                if isMissingRecordType(error) {
-                    return []
-                }
-                throw error
-            }
-        } while cursor != nil
-
-        return results
+        let records = try await fetchAllSyncZoneRecords()
+        return records.filter { $0.recordType == recordType }
     }
 
-    private func predicateForRecordType(_ recordType: String) -> NSPredicate {
-        let minDate = Date(timeIntervalSince1970: 0)
-        switch recordType {
-        case "Task":
-            return NSPredicate(format: "updatedAt > %@", minDate as NSDate)
-        case "LocalEvent":
-            return NSPredicate(format: "updatedAt > %@", minDate as NSDate)
-        default:
-            return NSPredicate(value: true)
-        }
-    }
-
-    private func execute(operation: CKQueryOperation) async throws -> (CKQueryOperation.Cursor?, [CKRecord]) {
+    private func fetchAllSyncZoneRecords() async throws -> [CKRecord] {
         try await withCheckedThrowingContinuation { continuation in
             var collected: [CKRecord] = []
-            operation.recordMatchedBlock = { _, result in
+            var zoneError: Error?
+
+            let configuration = CKFetchRecordZoneChangesOperation.ZoneConfiguration(
+                previousServerChangeToken: nil,
+                resultsLimit: 200,
+                desiredKeys: nil
+            )
+            let operation = CKFetchRecordZoneChangesOperation(
+                recordZoneIDs: [syncZoneID],
+                configurationsByRecordZoneID: [syncZoneID: configuration]
+            )
+            operation.fetchAllChanges = true
+
+            operation.recordWasChangedBlock = { _, result in
                 if case .success(let record) = result {
                     collected.append(record)
                 }
             }
 
-            operation.queryResultBlock = { result in
+            operation.recordZoneFetchResultBlock = { _, result in
+                if case .failure(let error) = result {
+                    zoneError = error
+                }
+            }
+
+            operation.fetchRecordZoneChangesResultBlock = { result in
                 switch result {
-                case .success(let cursor):
-                    continuation.resume(returning: (cursor, collected))
+                case .success:
+                    if let zoneError {
+                        continuation.resume(throwing: zoneError)
+                    } else {
+                        continuation.resume(returning: collected)
+                    }
                 case .failure(let error):
                     continuation.resume(throwing: error)
                 }
@@ -443,9 +541,39 @@ final class CloudSyncManager: ObservableObject {
         }
     }
 
-    private func record(for task: Task) -> CKRecord {
-        let recordID = CKRecord.ID(recordName: task.id.uuidString)
-        let record = CKRecord(recordType: "Task", recordID: recordID)
+    private func fetchAllTaskRecords() async throws -> [CKRecord] {
+        let (records, resolvedType) = try await fetchAllRecords(preferred: preferredTaskRecordType, fallbacks: [RecordType.task, RecordType.legacyTask])
+        preferredTaskRecordType = resolvedType
+        return records
+    }
+
+    private func fetchAllTaskNotes() async throws -> [CKRecord] {
+        try await fetchAllRecords(recordType: preferredTaskNoteRecordType)
+    }
+
+    private func fetchAllEventRecords() async throws -> [CKRecord] {
+        let (records, resolvedType) = try await fetchAllRecords(preferred: preferredLocalEventRecordType, fallbacks: [RecordType.localEvent, RecordType.legacyLocalEvent])
+        preferredLocalEventRecordType = resolvedType
+        return records
+    }
+
+    private func fetchAllRecords(preferred: String, fallbacks: [String]) async throws -> ([CKRecord], String) {
+        let records = try await fetchAllSyncZoneRecords()
+        let orderedTypes = [preferred] + fallbacks
+
+        for recordType in orderedTypes {
+            let matching = records.filter { $0.recordType == recordType }
+            if !matching.isEmpty {
+                return (matching, recordType)
+            }
+        }
+
+        return ([], preferred)
+    }
+
+    private func record(for task: Task, recordType: String) -> CKRecord {
+        let recordID = CKRecord.ID(recordName: task.id.uuidString, zoneID: syncZoneID)
+        let record = CKRecord(recordType: recordType, recordID: recordID)
         record["id"] = task.id.uuidString as NSString
         record["title"] = task.title as NSString
         record["priority"] = task.priority.rawValue as NSString
@@ -479,6 +607,17 @@ final class CloudSyncManager: ObservableObject {
         return record
     }
 
+    private func record(for note: TaskDayNote) -> CKRecord {
+        let dayKey = dayKey(for: note.date)
+        let recordID = CKRecord.ID(recordName: dayKey, zoneID: syncZoneID)
+        let record = CKRecord(recordType: RecordType.note, recordID: recordID)
+        record["date"] = note.date as NSDate
+        record["text"] = note.text as NSString
+        record["updatedAt"] = note.updatedAt as NSDate
+        record["isDeleted"] = note.isDeleted as NSNumber
+        return record
+    }
+
     private func task(from record: CKRecord) -> Task? {
         guard let title = record["title"] as? String,
               let priorityRaw = record["priority"] as? String,
@@ -490,6 +629,14 @@ final class CloudSyncManager: ObservableObject {
         let isCompleted = (record["isCompleted"] as? NSNumber)?.boolValue ?? false
         let isCarriedOver = (record["isCarriedOver"] as? NSNumber)?.boolValue ?? false
         let dueDate = record["dueDate"] as? Date
+        let dueTimeEnabled: Bool
+        if let storedValue = record["dueTimeEnabled"] as? NSNumber {
+            dueTimeEnabled = storedValue.boolValue
+        } else if let dueDate {
+            dueTimeEnabled = dueDate != Calendar.current.startOfDay(for: dueDate)
+        } else {
+            dueTimeEnabled = false
+        }
         let repeatRule = (record["repeatRule"] as? String).flatMap(Task.RepeatRule.init(rawValue:))
         let repeatAnchorDate = record["repeatAnchorDate"] as? Date
         let recurrenceID = (record["recurrenceID"] as? String).flatMap(UUID.init(uuidString:))
@@ -509,6 +656,7 @@ final class CloudSyncManager: ObservableObject {
             isCarriedOver: isCarriedOver,
             createdAt: createdAt,
             dueDate: dueDate,
+            dueTimeEnabled: dueDate == nil ? false : dueTimeEnabled,
             repeatRule: repeatRule,
             repeatAnchorDate: repeatAnchorDate,
             recurrenceID: recurrenceID,
@@ -520,9 +668,17 @@ final class CloudSyncManager: ObservableObject {
         )
     }
 
-    private func record(for event: DayEvent) -> CKRecord {
-        let recordID = CKRecord.ID(recordName: event.id.uuidString)
-        let record = CKRecord(recordType: "LocalEvent", recordID: recordID)
+    private func note(from record: CKRecord) -> TaskDayNote? {
+        guard let date = record["date"] as? Date else { return nil }
+        let text = record["text"] as? String ?? ""
+        let updatedAt = record["updatedAt"] as? Date ?? date
+        let isDeleted = (record["isDeleted"] as? NSNumber)?.boolValue ?? false
+        return TaskDayNote(date: date, text: text, updatedAt: updatedAt, isDeleted: isDeleted)
+    }
+
+    private func record(for event: DayEvent, recordType: String) -> CKRecord {
+        let recordID = CKRecord.ID(recordName: event.id.uuidString, zoneID: syncZoneID)
+        let record = CKRecord(recordType: recordType, recordID: recordID)
         record["id"] = event.id.uuidString as NSString
         record["date"] = event.date as NSDate
         record["startMinutes"] = event.startMinutes as NSNumber
@@ -541,7 +697,7 @@ final class CloudSyncManager: ObservableObject {
         if let repeatRule = event.repeatRule {
             record["repeatRule"] = repeatRule as NSString
         }
-        record["colorComponents"] = colorComponents(from: event.color) as NSArray
+        record["colorHex"] = colorHexString(from: event.color) as NSString
         if let seriesID = event.seriesID?.uuidString {
             record["seriesID"] = seriesID as NSString
         }
@@ -556,8 +712,7 @@ final class CloudSyncManager: ObservableObject {
               let startMinutes = record["startMinutes"] as? Int,
               let durationMinutes = record["durationMinutes"] as? Int,
               let category = record["category"] as? String,
-              let title = record["title"] as? String,
-              let colorComponents = record["colorComponents"] as? [Double]
+              let title = record["title"] as? String
         else { return nil }
 
         let detail = record["detail"] as? String
@@ -565,6 +720,7 @@ final class CloudSyncManager: ObservableObject {
         let calendarName = record["calendarName"] as? String
         let repeatRule = record["repeatRule"] as? String
         let seriesID = (record["seriesID"] as? String).flatMap { UUID(uuidString: $0) }
+        let color = (record["colorHex"] as? String).flatMap(colorFromHexString) ?? .blue
         let isLocal = (record["isLocal"] as? NSNumber)?.boolValue ?? true
         let updatedAt = record["updatedAt"] as? Date ?? date
         let isDeleted = (record["isDeleted"] as? NSNumber)?.boolValue ?? false
@@ -581,7 +737,7 @@ final class CloudSyncManager: ObservableObject {
             location: location,
             calendarName: calendarName,
             repeatRule: repeatRule,
-            color: colorFromComponents(colorComponents),
+            color: color,
             seriesID: seriesID,
             isLocal: isLocal,
             updatedAt: updatedAt,
@@ -589,22 +745,28 @@ final class CloudSyncManager: ObservableObject {
         )
     }
 
-    private func colorComponents(from color: Color) -> [Double] {
+    private func colorHexString(from color: Color) -> String {
         let uiColor = UIColor(color)
         var r: CGFloat = 0
         var g: CGFloat = 0
         var b: CGFloat = 0
         var a: CGFloat = 0
         uiColor.getRed(&r, green: &g, blue: &b, alpha: &a)
-        return [Double(r), Double(g), Double(b), Double(a)]
+        let red = Int(round(r * 255))
+        let green = Int(round(g * 255))
+        let blue = Int(round(b * 255))
+        let alpha = Int(round(a * 255))
+        return String(format: "%02X%02X%02X%02X", red, green, blue, alpha)
     }
 
-    private func colorFromComponents(_ components: [Double]) -> Color {
-        let r = components.count > 0 ? components[0] : 0
-        let g = components.count > 1 ? components[1] : 0
-        let b = components.count > 2 ? components[2] : 0
-        let a = components.count > 3 ? components[3] : 1
-        return Color(.sRGB, red: r, green: g, blue: b, opacity: a)
+    private func colorFromHexString(_ hex: String) -> Color? {
+        let cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard cleaned.count == 8, let value = UInt32(cleaned, radix: 16) else { return nil }
+        let red = Double((value & 0xFF00_0000) >> 24) / 255.0
+        let green = Double((value & 0x00FF_0000) >> 16) / 255.0
+        let blue = Double((value & 0x0000_FF00) >> 8) / 255.0
+        let alpha = Double(value & 0x0000_00FF) / 255.0
+        return Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha)
     }
 
     private func setStatus(_ message: String) {
@@ -637,9 +799,28 @@ final class CloudSyncManager: ObservableObject {
         }
     }
 
-    private func isMissingRecordType(_ error: Error) -> Bool {
+    private func ensureSyncZoneExists() async throws {
+        let results = try await database.recordZones(for: [syncZoneID])
+        if case .success = results[syncZoneID] {
+            return
+        }
+
+        let zone = CKRecordZone(zoneID: syncZoneID)
+        _ = try await database.modifyRecordZones(saving: [zone], deleting: [])
+    }
+
+    private func dayKey(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar.current
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: Calendar.current.startOfDay(for: date))
+    }
+
+    private func shouldFallbackRecordType(_ error: Error) -> Bool {
         guard let ckError = error as? CKError else { return false }
-        return ckError.code == .unknownItem
+        return ckError.code == .unknownItem || ckError.code == .invalidArguments
     }
 
     private func uniqueRecords(_ records: [CKRecord]) -> [CKRecord] {
@@ -688,13 +869,17 @@ final class CloudSyncManager: ObservableObject {
         let serverMessage = nsError.userInfo["CKErrorServerDescriptionKey"] as? String
         let requestID = nsError.userInfo["CKErrorRequestIDKey"] as? String
         let partials = nsError.userInfo["CKPartialErrorsByItemIDKey"] as? [AnyHashable: Error]
+        let recordDetails = nsError.userInfo["CloudSyncRecordDetails"] as? String
+        let fetchRecordType = nsError.userInfo["CloudSyncFetchRecordType"] as? String
 
         var parts: [String] = ["\(ckError.code)"]
+        if let fetchRecordType { parts.append("RecordType: \(fetchRecordType)") }
         if let serverMessage { parts.append(serverMessage) }
         if let partials, let first = partials.values.first {
             let detail = (first as NSError).userInfo["CKErrorServerDescriptionKey"] as? String ?? first.localizedDescription
             parts.append("Item: \(detail)")
         }
+        if let recordDetails, !recordDetails.isEmpty { parts.append(recordDetails) }
         if let requestID { parts.append("RequestID: \(requestID)") }
         return parts.joined(separator: " • ")
     }
@@ -726,7 +911,20 @@ final class CloudSyncManager: ObservableObject {
         lastSyncDate = nil
         lastSyncSummary = nil
         lastSyncError = nil
+        lastSyncPhase = nil
         statusMessage = nil
+    }
+
+    private func runSyncPhase<T>(_ phase: String, operation: () async throws -> T) async throws -> T {
+        lastSyncPhase = phase
+        return try await operation()
+    }
+
+    private func invalidRecordDetails(for records: [CKRecord]) -> String {
+        records.prefix(3).map { record in
+            let keys = record.allKeys().sorted().joined(separator: ",")
+            return "\(record.recordType)(\(record.recordID.recordName)) [\(keys)]"
+        }.joined(separator: " | ")
     }
 }
 

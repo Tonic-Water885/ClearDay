@@ -39,6 +39,8 @@ struct SettingsView: View {
     @Binding var themeSelection: String
     @Binding var bottomBarStyle: String
     let onClose: () -> Void
+    let onShowOnboarding: () -> Void
+    let onShowUpdateNotes: () -> Void
     let onResetAllData: () -> Void
 
     @EnvironmentObject private var premiumManager: PremiumManager
@@ -49,6 +51,7 @@ struct SettingsView: View {
     @AppStorage("notificationEventAlerts") private var notificationEventAlerts = true
     @AppStorage("notificationTaskAlerts") private var notificationTaskAlerts = true
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage("hideNoPlansHours") private var hideNoPlansHours = false
     @AppStorage("showOnboarding") private var showOnboarding = false
     @AppStorage("onboardingComplete") private var onboardingComplete = false
     @AppStorage("syncEnabled") private var syncEnabled = false
@@ -154,7 +157,10 @@ struct SettingsView: View {
             settingsLinkCard(title: "Integrations", systemImage: "square.stack.3d.up", destination: integrationsPageView)
 
             settingsCard {
-                Button(action: { showOnboarding = true }) {
+                Button(action: {
+                    showOnboarding = true
+                    onShowOnboarding()
+                }) {
                     settingsNavigationRow("Show onboarding", systemImage: "hand.wave.fill", showsChevron: false)
                 }
                 .buttonStyle(.plain)
@@ -200,6 +206,13 @@ struct SettingsView: View {
 
                     Button(action: unlockProForTesting) {
                         settingsNavigationRow("Upgrade to Pro", systemImage: "star.fill", showsChevron: false)
+                    }
+                    .buttonStyle(.plain)
+
+                    settingsDivider()
+
+                    Button(action: onShowUpdateNotes) {
+                        settingsNavigationRow("Show update sheet", systemImage: "sparkles.rectangle.stack.fill", showsChevron: false)
                     }
                     .buttonStyle(.plain)
                 }
@@ -394,6 +407,48 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                     .disabled(cloudSync.isSyncing)
 
+                    if let summary = cloudSync.lastSyncSummary {
+                        settingsDivider()
+                        Text(summary)
+                            .font(.system(size: 13, weight: .medium, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if let phase = cloudSync.lastSyncPhase, cloudSync.isSyncing || cloudSync.lastSyncError != nil {
+                        settingsDivider()
+                        HStack(spacing: 10) {
+                            Image(systemName: "waveform.path.ecg")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 24)
+                            Text("Current phase: \(phase)")
+                                .font(.system(size: 13, weight: .medium, design: .rounded))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                    }
+
+                    if let error = cloudSync.lastSyncError {
+                        settingsDivider()
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 10) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(.orange)
+                                    .frame(width: 24)
+                                Text("Last sync error")
+                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                            }
+
+                            Text(error)
+                                .font(.system(size: 12, weight: .medium, design: .rounded))
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
+                    }
+
                     #if DEBUG
                     settingsDivider()
 
@@ -583,6 +638,10 @@ struct SettingsView: View {
                 settingsDivider()
 
                 settingsToggle("Haptics", isOn: $hapticsEnabled, systemImage: "waveform")
+
+                settingsDivider()
+
+                settingsToggle("Hide empty hours", isOn: $hideNoPlansHours, systemImage: "eye.slash")
             }
 
             settingsCard {
@@ -1225,6 +1284,8 @@ struct AppIconChooser: View {
         themeSelection: .constant(ThemeSelection.system.rawValue),
         bottomBarStyle: .constant(BottomBarStyleSelection.default.rawValue),
         onClose: {},
+        onShowOnboarding: {},
+        onShowUpdateNotes: {},
         onResetAllData: {}
     )
     .environmentObject(PremiumManager())

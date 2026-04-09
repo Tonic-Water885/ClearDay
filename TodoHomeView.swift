@@ -10,6 +10,7 @@ struct Task: Identifiable, Equatable, Codable {
     let isCarriedOver: Bool
     let createdAt: Date
     var dueDate: Date?
+    var dueTimeEnabled: Bool
     var repeatRule: RepeatRule?
     var repeatAnchorDate: Date?
     var recurrenceID: UUID?
@@ -28,6 +29,7 @@ struct Task: Identifiable, Equatable, Codable {
         case isCarriedOver
         case createdAt
         case dueDate
+        case dueTimeEnabled
         case repeatRule
         case repeatAnchorDate
         case recurrenceID
@@ -48,6 +50,14 @@ struct Task: Identifiable, Equatable, Codable {
         isCarriedOver = try container.decode(Bool.self, forKey: .isCarriedOver)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         dueDate = try container.decodeIfPresent(Date.self, forKey: .dueDate)
+        if let storedDueTimeEnabled = try container.decodeIfPresent(Bool.self, forKey: .dueTimeEnabled) {
+            dueTimeEnabled = storedDueTimeEnabled
+        } else if let dueDate {
+            let calendar = Calendar.current
+            dueTimeEnabled = dueDate != calendar.startOfDay(for: dueDate)
+        } else {
+            dueTimeEnabled = false
+        }
         repeatRule = try container.decodeIfPresent(RepeatRule.self, forKey: .repeatRule)
         repeatAnchorDate = try container.decodeIfPresent(Date.self, forKey: .repeatAnchorDate)
         recurrenceID = try container.decodeIfPresent(UUID.self, forKey: .recurrenceID)
@@ -74,6 +84,7 @@ struct Task: Identifiable, Equatable, Codable {
         isCarriedOver: Bool = false,
         createdAt: Date = Date(),
         dueDate: Date? = nil,
+        dueTimeEnabled: Bool = false,
         repeatRule: RepeatRule? = nil,
         repeatAnchorDate: Date? = nil,
         recurrenceID: UUID? = nil,
@@ -91,6 +102,7 @@ struct Task: Identifiable, Equatable, Codable {
         self.isCarriedOver = isCarriedOver
         self.createdAt = createdAt
         self.dueDate = dueDate
+        self.dueTimeEnabled = dueDate == nil ? false : dueTimeEnabled
         self.repeatRule = repeatRule
         self.repeatAnchorDate = repeatRule == nil ? nil : Calendar.current.startOfDay(for: repeatAnchorDate ?? date)
         self.recurrenceID = repeatRule == nil ? nil : (recurrenceID ?? id)
@@ -163,7 +175,9 @@ struct TodoHomeView: View {
     @State private var showDuePicker = false
     @State private var dueDateTargetID: UUID? = nil
     @State private var pendingDueDate = Date()
+    @State private var pendingDueTimeEnabled = false
     @State private var pendingNewTaskDueDate: Date? = nil
+    @State private var pendingNewTaskDueTimeEnabled = false
     @State private var showRepeatPicker = false
     @State private var repeatRuleTargetID: UUID? = nil
     @State private var pendingNewTaskRepeatRule: Task.RepeatRule? = nil
@@ -178,6 +192,7 @@ struct TodoHomeView: View {
     @State private var delayedDismissSuggestions: [UUID: TaskStore.SuggestionEntry] = [:]
     @State private var pullOffset: CGFloat = 0
     @State private var pullArmed = false
+    @FocusState private var notesFocused: Bool
     @AppStorage("syncEnabled") private var syncEnabled = false
     @AppStorage(AppIconModel.storageKey) private var selectedAppIconRawValue = AppIcon.primary.rawValue
 
@@ -221,10 +236,22 @@ struct TodoHomeView: View {
                     }
                 }
                 .onChange(of: keyboardHeight) { _, newValue in
-                    guard newValue > 0, let priority = activeAddPriority else { return }
+                    guard newValue > 0 else { return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                         withAnimation(.easeOut(duration: 0.2)) {
-                            proxy.scrollTo(addFieldID(for: priority), anchor: .center)
+                            if notesFocused {
+                                proxy.scrollTo("todo-notes", anchor: .center)
+                            } else if let priority = activeAddPriority {
+                                proxy.scrollTo(addFieldID(for: priority), anchor: .center)
+                            }
+                        }
+                    }
+                }
+                .onChange(of: notesFocused) { _, isFocused in
+                    guard isFocused else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                        withAnimation(.easeOut(duration: 0.25)) {
+                            proxy.scrollTo("todo-notes", anchor: .center)
                         }
                     }
                 }
@@ -247,18 +274,40 @@ struct TodoHomeView: View {
             }
         }
         .overlay(alignment: .bottom) {
+            if notesFocused {
+                HStack {
+                    Spacer()
+
+                    DueDatePill(label: "Done", systemImage: "keyboard.chevron.compact.down") {
+                        notesFocused = false
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, max(16, keyboardHeight + 12))
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .overlay(alignment: .bottom) {
             if showDuePicker {
                 DueDatePickerCard(
                     date: $pendingDueDate,
+                    includesTime: $pendingDueTimeEnabled,
                     onDone: {
+                        let resolvedDueDate = resolvedPendingDueDate()
                         if let targetID = dueDateTargetID {
-                            taskStore.updateDueDate(for: targetID, on: date, dueDate: pendingDueDate)
+                            taskStore.updateDueDate(
+                                for: targetID,
+                                on: date,
+                                dueDate: resolvedDueDate,
+                                dueTimeEnabled: pendingDueTimeEnabled
+                            )
                             editingTaskID = targetID
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                                 refocusTaskID = targetID
                             }
                         } else {
-                            pendingNewTaskDueDate = pendingDueDate
+                            pendingNewTaskDueDate = resolvedDueDate
+                            pendingNewTaskDueTimeEnabled = pendingDueTimeEnabled
                             lastAddPriority = pickerAddPriority
                             activeAddPriority = pickerAddPriority
                             addFieldFocusPriority = pickerAddPriority
@@ -432,6 +481,7 @@ struct TodoHomeView: View {
                             guard task.reminderID == nil else { return }
                             editingTaskID = task.id
                             pendingDueDate = task.dueDate ?? Date()
+                            pendingDueTimeEnabled = task.dueTimeEnabled
                         },
                         onEndEdit: {
                             editingTaskID = nil
@@ -452,8 +502,9 @@ struct TodoHomeView: View {
             color: Task.Priority.high.themeColor,
             inputText: $highInput,
             onAdd: { text in
-                taskStore.addTask(text, priority: .high, date: date, dueDate: pendingNewTaskDueDate, repeatRule: pendingNewTaskRepeatRule)
+                taskStore.addTask(text, priority: .high, date: date, dueDate: pendingNewTaskDueDate, dueTimeEnabled: pendingNewTaskDueTimeEnabled, repeatRule: pendingNewTaskRepeatRule)
                 pendingNewTaskDueDate = nil
+                pendingNewTaskDueTimeEnabled = false
                 pendingNewTaskRepeatRule = nil
                 activeAddPriority = nil
             },
@@ -477,6 +528,7 @@ struct TodoHomeView: View {
                 guard task.reminderID == nil else { return }
                 editingTaskID = task.id
                 pendingDueDate = task.dueDate ?? Date()
+                pendingDueTimeEnabled = task.dueTimeEnabled
                 withAnimation(.easeOut(duration: 0.2)) {
                     proxy.scrollTo("add-high", anchor: .bottom)
                 }
@@ -490,6 +542,7 @@ struct TodoHomeView: View {
                     activeAddPriority = .high
                     lastAddPriority = .high
                     pendingDueDate = pendingNewTaskDueDate ?? Date()
+                    pendingDueTimeEnabled = pendingNewTaskDueTimeEnabled
                     withAnimation(.easeOut(duration: 0.2)) {
                         proxy.scrollTo("add-high", anchor: .bottom)
                     }
@@ -513,8 +566,9 @@ struct TodoHomeView: View {
                         color: Task.Priority.important.themeColor,
                         inputText: $mediumInput,
                         onAdd: { text in
-                            taskStore.addTask(text, priority: .important, date: date, dueDate: pendingNewTaskDueDate, repeatRule: pendingNewTaskRepeatRule)
+                            taskStore.addTask(text, priority: .important, date: date, dueDate: pendingNewTaskDueDate, dueTimeEnabled: pendingNewTaskDueTimeEnabled, repeatRule: pendingNewTaskRepeatRule)
                             pendingNewTaskDueDate = nil
+                            pendingNewTaskDueTimeEnabled = false
                             pendingNewTaskRepeatRule = nil
                             activeAddPriority = nil
                         },
@@ -538,6 +592,7 @@ struct TodoHomeView: View {
                             guard task.reminderID == nil else { return }
                             editingTaskID = task.id
                             pendingDueDate = task.dueDate ?? Date()
+                            pendingDueTimeEnabled = task.dueTimeEnabled
                             withAnimation(.easeOut(duration: 0.2)) {
                                 proxy.scrollTo("add-medium", anchor: .bottom)
                             }
@@ -551,6 +606,7 @@ struct TodoHomeView: View {
                                 activeAddPriority = .important
                                 lastAddPriority = .important
                                 pendingDueDate = pendingNewTaskDueDate ?? Date()
+                                pendingDueTimeEnabled = pendingNewTaskDueTimeEnabled
                                 withAnimation(.easeOut(duration: 0.2)) {
                                     proxy.scrollTo("add-medium", anchor: .bottom)
                                 }
@@ -574,8 +630,9 @@ struct TodoHomeView: View {
                         color: Task.Priority.nice.themeColor,
                         inputText: $lowInput,
                         onAdd: { text in
-                            taskStore.addTask(text, priority: .nice, date: date, dueDate: pendingNewTaskDueDate, repeatRule: pendingNewTaskRepeatRule)
+                            taskStore.addTask(text, priority: .nice, date: date, dueDate: pendingNewTaskDueDate, dueTimeEnabled: pendingNewTaskDueTimeEnabled, repeatRule: pendingNewTaskRepeatRule)
                             pendingNewTaskDueDate = nil
+                            pendingNewTaskDueTimeEnabled = false
                             pendingNewTaskRepeatRule = nil
                             activeAddPriority = nil
                         },
@@ -599,6 +656,7 @@ struct TodoHomeView: View {
                             guard task.reminderID == nil else { return }
                             editingTaskID = task.id
                             pendingDueDate = task.dueDate ?? Date()
+                            pendingDueTimeEnabled = task.dueTimeEnabled
                             withAnimation(.easeOut(duration: 0.2)) {
                                 proxy.scrollTo("add-low", anchor: .bottom)
                             }
@@ -612,6 +670,7 @@ struct TodoHomeView: View {
                                 activeAddPriority = .nice
                                 lastAddPriority = .nice
                                 pendingDueDate = pendingNewTaskDueDate ?? Date()
+                                pendingDueTimeEnabled = pendingNewTaskDueTimeEnabled
                                 withAnimation(.easeOut(duration: 0.2)) {
                                     proxy.scrollTo("add-low", anchor: .bottom)
                                 }
@@ -627,6 +686,12 @@ struct TodoHomeView: View {
                         shouldRefocusAddField: lastAddPriority == .nice,
                         addFieldScrollID: "add-low"
                     )
+
+                    NotesCard(
+                        text: dailyNoteBinding,
+                        notesFocus: $notesFocused
+                    )
+                    .id("todo-notes")
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, max(40, keyboardHeight + 120))
@@ -638,20 +703,25 @@ struct TodoHomeView: View {
         suggestionGroups(for: date)
     }
 
+    private var dailyNoteBinding: Binding<String> {
+        Binding(
+            get: { taskStore.noteText(for: date) },
+            set: { taskStore.updateNoteText($0, on: date) }
+        )
+    }
+
     private var backgroundGradient: LinearGradient {
         AppIcon.current(from: selectedAppIconRawValue).themePalette.gradient(for: colorScheme)
     }
 
     private var dueDatePillLabel: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMM d"
         if let targetID = editingTaskID,
            let task = taskForID(targetID),
            let dueDate = task.dueDate {
-            return formatter.string(from: dueDate)
+            return dueLabel(for: dueDate, includesTime: task.dueTimeEnabled)
         }
         if let pending = pendingNewTaskDueDate {
-            return formatter.string(from: pending)
+            return dueLabel(for: pending, includesTime: pendingNewTaskDueTimeEnabled)
         }
         return "Set due date"
     }
@@ -704,6 +774,8 @@ struct TodoHomeView: View {
             clearDueSelection()
             return
         }
+        pendingDueDate = currentDueDate ?? pendingNewTaskDueDate ?? Date()
+        pendingDueTimeEnabled = currentDueTimeEnabled
         dueDateTargetID = editingTaskID
         pickerAddPriority = activeAddPriority
         lastAddPriority = activeAddPriority
@@ -729,18 +801,41 @@ struct TodoHomeView: View {
 
     private func clearDueSelection() {
         if let targetID = editingTaskID {
-            taskStore.updateDueDate(for: targetID, on: date, dueDate: nil)
+            taskStore.updateDueDate(for: targetID, on: date, dueDate: nil, dueTimeEnabled: false)
             editingTaskID = targetID
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 refocusTaskID = targetID
             }
         } else {
             pendingNewTaskDueDate = nil
+            pendingNewTaskDueTimeEnabled = false
             addFieldFocusPriority = activeAddPriority
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                 addFieldRefocusToken += 1
             }
         }
+    }
+
+    private var currentDueTimeEnabled: Bool {
+        if let targetID = editingTaskID,
+           let task = taskForID(targetID) {
+            return task.dueTimeEnabled
+        }
+        return pendingNewTaskDueTimeEnabled
+    }
+
+    private func resolvedPendingDueDate() -> Date {
+        let calendar = Calendar.current
+        if pendingDueTimeEnabled {
+            return pendingDueDate
+        }
+        return calendar.startOfDay(for: pendingDueDate)
+    }
+
+    private func dueLabel(for date: Date, includesTime: Bool) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = includesTime ? "MMM d, HH:mm" : "MMM d"
+        return formatter.string(from: date)
     }
 
     private func clearRepeatSelection() {
@@ -889,6 +984,7 @@ private struct DueDatePill: View {
 
 private struct DueDatePickerCard: View {
     @Binding var date: Date
+    @Binding var includesTime: Bool
     let onDone: () -> Void
     let onCancel: () -> Void
     @Environment(\.colorScheme) private var colorScheme
@@ -899,25 +995,73 @@ private struct DueDatePickerCard: View {
                 .datePickerStyle(.graphical)
                 .labelsHidden()
 
-            HStack(spacing: 12) {
-                Button("Cancel", action: onCancel)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.6))
-                    )
+            Button {
+                includesTime.toggle()
+            } label: {
+                HStack(spacing: 12) {
+                    Label("Set time", systemImage: "clock")
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.primary)
 
-                Button("Done", action: onDone)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(
+                    Spacer()
+
+                    ZStack(alignment: includesTime ? .trailing : .leading) {
                         Capsule(style: .continuous)
-                            .fill(Color.blue.opacity(0.9))
-                    )
-                    .foregroundColor(.white)
+                            .fill(includesTime ? Color.blue.opacity(0.9) : Color.white.opacity(colorScheme == .dark ? 0.14 : 0.7))
+                            .frame(width: 52, height: 32)
+
+                        Circle()
+                            .fill(.white)
+                            .frame(width: 26, height: 26)
+                            .padding(3)
+                            .shadow(color: Color.black.opacity(0.12), radius: 4, y: 1)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.white.opacity(colorScheme == .dark ? 0.08 : 0.55))
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            if includesTime {
+                DatePicker("", selection: $date, displayedComponents: [.hourAndMinute])
+                    .datePickerStyle(.wheel)
+                    .labelsHidden()
+                    .frame(height: 140)
+                    .clipped()
+            }
+
+            HStack(spacing: 12) {
+                Button(action: onCancel) {
+                    Text("Cancel")
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .contentShape(Capsule(style: .continuous))
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(Color.white.opacity(colorScheme == .dark ? 0.16 : 0.6))
+                        )
+                }
+                .buttonStyle(.plain)
+
+                Button(action: onDone) {
+                    Text("Done")
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .contentShape(Capsule(style: .continuous))
+                        .background(
+                            Capsule(style: .continuous)
+                                .fill(Color.blue.opacity(0.9))
+                        )
+                        .foregroundColor(.white)
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(16)
@@ -1096,63 +1240,38 @@ private struct TodoHeader: View {
                     Text(dateLine(for: context.date))
                         .font(.system(size: 16, weight: .medium, design: .rounded))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
 
             Spacer()
 
-            HStack(spacing: 10) {
-                if showsSync {
-                    Button(action: onSync) {
-                        HStack(spacing: 6) {
-                            if isSyncing {
-                                ProgressView()
-                                    .progressViewStyle(.circular)
-                                    .scaleEffect(0.7)
-                            } else {
-                                Image(systemName: "arrow.triangle.2.circlepath")
-                                    .font(.system(size: 12, weight: .semibold))
-                            }
-                            Text(isSyncing ? "Syncing" : "Sync")
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(.ultraThinMaterial)
-                                .overlay(
-                                    Capsule(style: .continuous)
-                                        .stroke(Color.white.opacity(colorScheme == .dark ? 0.2 : 0.35), lineWidth: 1)
-                                )
-                        )
-                        .glassEffect(.regular, in: .capsule)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isSyncing)
-                }
-
-                Button(action: onOpenSettings) {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 42, height: 42)
-                        .background(
-                            Circle()
-                                .fill(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.72))
-                                .overlay(
-                                    Circle()
-                                        .stroke(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.5), lineWidth: 1)
-                                )
-                        )
-                        .glassEffect(.regular, in: .circle)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(PressButtonStyle())
+            Button(action: onOpenSettings) {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 42, height: 42)
+                    .background(
+                        Circle()
+                            .fill(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.72))
+                            .overlay(
+                                Circle()
+                                    .stroke(Color.white.opacity(colorScheme == .dark ? 0.18 : 0.5), lineWidth: 1)
+                            )
+                    )
+                    .glassEffect(.regular, in: .circle)
+                    .contentShape(Circle())
             }
+            .buttonStyle(PressButtonStyle())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 6)
+        .overlay(alignment: .topTrailing) {
+            if showsSync {
+                syncButton
+                    .padding(.trailing, 52)
+            }
+        }
     }
 
     private var greeting: String {
@@ -1169,6 +1288,36 @@ private struct TodoHeader: View {
         let formatter = DateFormatter()
         formatter.dateFormat = "EEEE, MMM d • h:mm a"
         return formatter.string(from: now)
+    }
+
+    private var syncButton: some View {
+        Button(action: onSync) {
+            HStack(spacing: 6) {
+                if isSyncing {
+                    ProgressView()
+                        .progressViewStyle(.circular)
+                        .scaleEffect(0.7)
+                } else {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 12, weight: .semibold))
+                }
+                Text(isSyncing ? "Syncing" : "Sync")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .stroke(Color.white.opacity(colorScheme == .dark ? 0.2 : 0.35), lineWidth: 1)
+                    )
+            )
+            .glassEffect(.regular, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .disabled(isSyncing)
     }
 }
 
@@ -1406,7 +1555,7 @@ private struct TaskRow: View {
                 }
 
                 if let dueDate = task.dueDate {
-                    Text(dueLabel(for: dueDate))
+                    Text(taskDueLabel(for: dueDate))
                         .font(.system(size: 12, weight: .medium, design: .rounded))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 8)
@@ -1468,11 +1617,12 @@ private struct TaskRow: View {
         }
     }
 
-    private func dueLabel(for date: Date) -> String {
+    private func taskDueLabel(for date: Date) -> String {
         let formatter = DateFormatter()
-        formatter.dateFormat = "MMM d"
+        formatter.dateFormat = task.dueTimeEnabled ? "MMM d, HH:mm" : "MMM d"
         return formatter.string(from: date)
     }
+
 }
 
 private struct PullOffsetKey: PreferenceKey {
@@ -1480,6 +1630,102 @@ private struct PullOffsetKey: PreferenceKey {
 
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = nextValue()
+    }
+
+}
+
+private struct NotesHeightPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+private struct NotesCard: View {
+    @Binding var text: String
+    let notesFocus: FocusState<Bool>.Binding
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var measuredHeight: CGFloat = 88
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: "note.text")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.secondary)
+
+                Text("Notes")
+                    .font(.system(size: 18, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+            }
+
+            ZStack(alignment: .topLeading) {
+                if text.isEmpty {
+                    Text("Add notes for today")
+                        .font(.system(size: 15, weight: .medium, design: .rounded))
+                        .foregroundStyle(.secondary.opacity(0.85))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 14)
+                        .allowsHitTesting(false)
+                }
+
+                TextEditor(text: $text)
+                    .focused(notesFocus)
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .foregroundStyle(.primary)
+                    .scrollContentBackground(.hidden)
+                    .frame(height: editorHeight)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(Color.white.opacity(colorScheme == .dark ? 0.06 : 0.65))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .stroke(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.5), lineWidth: 1)
+                    )
+
+                Text(measurementText)
+                    .font(.system(size: 15, weight: .medium, design: .rounded))
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 20)
+                    .opacity(0)
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: NotesHeightPreferenceKey.self, value: proxy.size.height)
+                        }
+                    )
+                    .allowsHitTesting(false)
+            }
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(Color.white.opacity(colorScheme == .dark ? 0.08 : 0.74))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .stroke(Color.white.opacity(colorScheme == .dark ? 0.12 : 0.52), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.18 : 0.06), radius: 18, x: 0, y: 10)
+        .onPreferenceChange(NotesHeightPreferenceKey.self) { value in
+            if value > 0 {
+                measuredHeight = value
+            }
+        }
+    }
+
+    private var measurementText: String {
+        let content = text.isEmpty ? " " : text
+        return content + "\n"
+    }
+
+    private var editorHeight: CGFloat {
+        min(max(measuredHeight, 88), 260)
     }
 }
 

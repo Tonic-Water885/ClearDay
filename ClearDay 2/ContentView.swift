@@ -180,6 +180,7 @@ struct ContentView: View {
     @AppStorage("appleCalendarEnabled") private var appleCalendarEnabled = true
     @AppStorage("appleRemindersEnabled") private var appleRemindersEnabled = true
     @AppStorage("syncEnabled") private var syncEnabled = false
+    @AppStorage("lastSeenUpdateVersion") private var lastSeenUpdateVersion = ""
     @AppStorage(PremiumManager.initialPaywallShownKey) private var hasShownInitialPaywall = false
     @StateObject private var taskStore = TaskStore()
     @StateObject private var cloudSyncManager = CloudSyncManager()
@@ -192,6 +193,7 @@ struct ContentView: View {
     @State private var showingQuickMenu = false
     @State private var showingMonthPicker = false
     @State private var showingPremiumPaywall = false
+    @State private var showingUpdateNotes = false
     @State private var selectedEvent: DayEvent? = nil
     @State private var editingEvent: DayEvent? = nil
     @State private var pendingEditScope: EventEditScope? = nil
@@ -218,6 +220,7 @@ struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private let focusWidgetSyncKey = "WidgetSharedStore.focusSync.v1"
+    private let currentUpdateVersion = "2.3"
 
     private var dates: [Date] {
         let calendar = Calendar.current
@@ -333,7 +336,7 @@ struct ContentView: View {
                 EventDetailCard(
                     event: event,
                     date: selectedDate,
-                    canEdit: true,
+                    canEdit: !isTaskCalendarEvent(event),
                     onClose: { selectedEvent = nil },
                     onEdit: {
                         if event.seriesID != nil {
@@ -996,6 +999,18 @@ struct ContentView: View {
                     onClose: {
                         showingSettings = false
                     },
+                    onShowOnboarding: {
+                        showingSettings = false
+                        DispatchQueue.main.async {
+                            showOnboarding = true
+                        }
+                    },
+                    onShowUpdateNotes: {
+                        showingSettings = false
+                        DispatchQueue.main.async {
+                            showingUpdateNotes = true
+                        }
+                    },
                     onResetAllData: {
                         _Concurrency.Task {
                             await resetAllAppData()
@@ -1007,6 +1022,16 @@ struct ContentView: View {
             .sheet(isPresented: $showingPremiumPaywall) {
                 PremiumPaywallView(source: .welcome)
                     .environmentObject(premiumManager)
+            }
+            .sheet(isPresented: $showingUpdateNotes, onDismiss: {
+                lastSeenUpdateVersion = currentUpdateVersion
+            }) {
+                UpdateNotesSheet(
+                    version: currentUpdateVersion,
+                    onClose: {
+                        showingUpdateNotes = false
+                    }
+                )
             }
             .sheet(item: $editingEvent) { event in
                 AddEventSheet(
@@ -1260,6 +1285,10 @@ struct ContentView: View {
         if newMode == .calendar {
             preservedHour = Calendar.current.component(.hour, from: Date())
             recenterToToday()
+        } else if newMode == .todos {
+            let today = Calendar.current.startOfDay(for: Date())
+            taskStore.carryOverIfNeeded(to: today)
+            applySelectedDate(today)
         }
     }
 
@@ -1357,6 +1386,11 @@ struct ContentView: View {
         let currentIconRaw = UIApplication.shared.alternateIconName ?? AppIcon.primary.rawValue
         UserDefaults.standard.set(currentIconRaw, forKey: AppIconModel.storageKey)
         appMode = AppMode(rawValue: storedAppMode) ?? .calendar
+        if !onboardingComplete {
+            lastSeenUpdateVersion = currentUpdateVersion
+        } else if lastSeenUpdateVersion != currentUpdateVersion {
+            showingUpdateNotes = true
+        }
         if !enabledCalendar && !enabledTodos {
             enabledCalendar = true
         }
@@ -1426,7 +1460,62 @@ struct ContentView: View {
         let localKeys = Set(localEventStore.storedEvents(for: date).map(eventDedupKey))
         let appleEvents = calendarStore.events(for: date)
             .filter { !localKeys.contains(eventDedupKey($0)) }
-        return (appleEvents + localEvents).sorted { $0.startMinutes < $1.startMinutes }
+        let taskEvents = calendarTaskEvents(for: date)
+        return (appleEvents + localEvents + taskEvents).sorted { lhs, rhs in
+            if lhs.startMinutes != rhs.startMinutes {
+                return lhs.startMinutes < rhs.startMinutes
+            }
+            if lhs.durationMinutes != rhs.durationMinutes {
+                return lhs.durationMinutes > rhs.durationMinutes
+            }
+            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+        }
+    }
+
+    private func calendarTaskEvents(for date: Date) -> [DayEvent] {
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: date)
+
+        return taskStore.dueTasks(for: day).compactMap { task in
+            guard let dueDate = task.dueDate else { return nil }
+            if task.dueTimeEnabled {
+                let components = calendar.dateComponents([.hour, .minute], from: dueDate)
+                let startMinutes = (components.hour ?? 0) * 60 + (components.minute ?? 0)
+                return DayEvent(
+                    id: task.id,
+                    date: day,
+                    startMinutes: startMinutes,
+                    durationMinutes: 0,
+                    category: "Task",
+                    title: task.title,
+                    detail: nil,
+                    location: nil,
+                    calendarName: "Tasks",
+                    repeatRule: task.repeatRule?.title,
+                    color: task.priority.themeColor,
+                    isLocal: false,
+                    updatedAt: task.updatedAt,
+                    isDeleted: false
+                )
+            }
+
+            return DayEvent(
+                id: task.id,
+                date: day,
+                startMinutes: 0,
+                durationMinutes: 24 * 60,
+                category: "Task",
+                title: task.title,
+                detail: nil,
+                location: nil,
+                calendarName: "Tasks",
+                repeatRule: task.repeatRule?.title,
+                color: task.priority.themeColor,
+                isLocal: false,
+                updatedAt: task.updatedAt,
+                isDeleted: false
+            )
+        }
     }
 
     private func eventDedupKey(_ event: DayEvent) -> String {
@@ -1434,6 +1523,10 @@ struct ContentView: View {
         let location = (event.location ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let calendarName = (event.calendarName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return "\(event.date.timeIntervalSince1970)|\(event.startMinutes)|\(event.durationMinutes)|\(title)|\(location)|\(calendarName)"
+    }
+
+    private func isTaskCalendarEvent(_ event: DayEvent) -> Bool {
+        event.category == "Task" && event.calendarName == "Tasks" && event.externalEventIdentifier == nil && !event.isLocal
     }
 
     private func updateSharedCalendarSnapshot() {
@@ -1756,6 +1849,127 @@ private struct AddEventPayload {
     let notes: String
     let calendarColor: Color
     let seriesID: UUID?
+}
+
+private struct UpdateNotesSheet: View {
+    let version: String
+    let onClose: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Text("What’s new in \(version)")
+                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+
+                        Text("Everything updated in this version.")
+                            .font(.system(size: 16, weight: .medium, design: .rounded))
+                            .foregroundStyle(.secondary)
+
+                        VStack(spacing: 12) {
+                            updateRow(
+                                title: "Tasks can show in Calendar",
+                                body: "Due tasks can now appear directly in your calendar view, so it’s easier to see your whole day in one place.",
+                                color: .blue,
+                                systemImage: "calendar.badge.clock"
+                            )
+                            updateRow(
+                                title: "Daily notes on the To-do page",
+                                body: "You can keep a quick note for each day under your task lists.",
+                                color: .teal,
+                                systemImage: "note.text"
+                            )
+                            updateRow(
+                                title: "Cleaner timeline options",
+                                body: "The calendar timeline is smoother, with better empty-state handling and a tidier look.",
+                                color: .orange,
+                                systemImage: "sparkles"
+                            )
+                            updateRow(
+                                title: "Bug fixes and performance improvements",
+                                body: "A range of smaller fixes and stability updates are included in this release.",
+                                color: .green,
+                                systemImage: "wrench.and.screwdriver"
+                            )
+                        }
+                    }
+                    .padding(24)
+                }
+
+                Spacer(minLength: 0)
+
+                Button(action: onClose) {
+                    Text("Continue")
+                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(
+                            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                .fill(Color.blue.opacity(0.92))
+                        )
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .padding(.bottom, 28)
+            }
+            .background(
+                LinearGradient(
+                    colors: colorScheme == .dark
+                        ? [Color.black, Color(red: 0.10, green: 0.12, blue: 0.18)]
+                        : [Color(red: 0.95, green: 0.97, blue: 1.0), Color(red: 0.90, green: 0.94, blue: 1.0)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .ignoresSafeArea()
+            )
+        }
+        .presentationDetents([.medium, .large])
+        .presentationContentInteraction(.scrolls)
+        .presentationDragIndicator(.visible)
+    }
+
+    private func updateRow(title: String, body: String, color: Color, systemImage: String) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(color.opacity(colorScheme == .dark ? 0.26 : 0.14))
+                    .frame(width: 42, height: 42)
+
+                Image(systemName: systemImage)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(color)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.primary)
+
+                Text(body)
+                    .font(.system(size: 14, weight: .medium, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(Color.white.opacity(colorScheme == .dark ? 0.08 : 0.68))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.42), lineWidth: 1)
+                )
+        )
+        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+    }
 }
 
 private struct AddEventDraft {
@@ -3210,7 +3424,7 @@ private struct EventDetailCard: View {
                     }
 
                     if !canEdit {
-                        Text("Synced from Calendar")
+                        Text(event.calendarName == "Tasks" ? "Linked to task due date" : "Synced from Calendar")
                             .font(.system(size: 12, weight: .semibold, design: .rounded))
                             .foregroundStyle(.secondary)
                     }

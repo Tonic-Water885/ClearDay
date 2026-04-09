@@ -164,6 +164,7 @@ final class RemindersStore: ObservableObject {
     private func mapReminder(_ reminder: EKReminder) -> Task {
         let dueDate = dueDateFromComponents(reminder.dueDateComponents)
         let priority = priorityFromReminder(reminder.priority)
+        let hasTime = reminder.dueDateComponents?.hour != nil || reminder.dueDateComponents?.minute != nil
         return Task(
             id: stableUUID(from: reminder.calendarItemIdentifier),
             title: reminder.title,
@@ -173,6 +174,7 @@ final class RemindersStore: ObservableObject {
             isCarriedOver: false,
             createdAt: reminder.creationDate ?? Date(),
             dueDate: dueDate,
+            dueTimeEnabled: dueDate != nil && hasTime,
             reminderID: reminder.calendarItemIdentifier,
             reminderListName: reminder.calendar.title
         )

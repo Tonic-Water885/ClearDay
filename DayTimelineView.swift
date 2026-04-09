@@ -3,6 +3,7 @@ import SwiftUI
 struct DayTimelineView: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AppIconModel.storageKey) private var selectedAppIconRawValue = AppIcon.primary.rawValue
+    @AppStorage("hideNoPlansHours") private var hideNoPlansHours = false
 
     let date: Date
     let schedule: DaySchedule
@@ -53,60 +54,17 @@ struct DayTimelineView: View {
                                 AllDayTimelineSection(events: allDayEvents, theme: theme, onEventTap: onEventTap)
                             }
 
-                            if timedEvents.isEmpty {
-                                TimeSectionHeader(title: "Morning", systemImage: "sunrise.fill", theme: theme)
-                                TimelineSectionNoPlansCard(
-                                    title: "Nothing planned",
-                                    subtitle: "Nothing planned this morning.",
+                            if schedule.events.isEmpty {
+                                TimelineEmptyDayState(
                                     theme: theme,
-                                    onAdd: { onAddEvent(presetDate(for: date, hour: 6)) }
-                                )
-                                TimeSectionHeader(title: "Afternoon", systemImage: "sun.max.fill", theme: theme)
-                                TimelineSectionNoPlansCard(
-                                    title: "Nothing planned",
-                                    subtitle: "Nothing planned this afternoon.",
-                                    theme: theme,
-                                    onAdd: { onAddEvent(presetDate(for: date, hour: 12)) }
-                                )
-                                TimeSectionHeader(title: "Evening", systemImage: "moon.stars.fill", theme: theme)
-                                TimelineSectionNoPlansCard(
-                                    title: "Nothing planned",
-                                    subtitle: "Nothing planned this evening.",
-                                    theme: theme,
-                                    onAdd: { onAddEvent(presetDate(for: date, hour: 18)) }
+                                    minHeight: max(viewportHeight - 260, 300),
+                                    onAdd: { onAddEvent(presetDate(for: date, hour: 9)) }
                                 )
                             } else {
                                 ForEach(CalendarHour.all, id: \.id) { hour in
                                     let hourEvents = displayEventsForHour(hour.hour)
-                                    let section = sectionForHour(hour.hour)
 
-                                    if hour.hour == 0, let section, !sectionIsEmpty(section) {
-                                        TimeSectionHeader(title: "Early", systemImage: "moon.zzz.fill", theme: theme)
-                                    }
-                                    if hour.hour == 6 {
-                                        TimeSectionHeader(title: "Morning", systemImage: "sunrise.fill", theme: theme)
-                                    }
-                                    if hour.hour == 12 {
-                                        TimeSectionHeader(title: "Afternoon", systemImage: "sun.max.fill", theme: theme)
-                                    }
-                                    if hour.hour == 18 {
-                                        TimeSectionHeader(title: "Evening", systemImage: "moon.stars.fill", theme: theme)
-                                    }
-
-                                    if let section, section.startHour == 0, sectionIsEmpty(section) {
-                                        EmptyView()
-                                            .id(hour.hour)
-                                    } else if let section, sectionIsEmpty(section), section.startHour != 0 {
-                                        if section.startHour == hour.hour {
-                                            TimelineSectionNoPlansCard(
-                                                title: "Nothing planned",
-                                                subtitle: section.subtitle,
-                                                theme: theme,
-                                                onAdd: { onAddEvent(presetDate(for: date, hour: section.presetHour)) }
-                                            )
-                                            .id(hour.hour)
-                                        }
-                                    } else if hourIsCoveredWithoutStartingEvent(hour.hour) {
+                                    if hourIsCoveredWithoutStartingEvent(hour.hour) {
                                         EmptyView()
                                             .id(hour.hour)
                                     } else {
@@ -117,6 +75,7 @@ struct DayTimelineView: View {
                                             currentEventID: currentEventID,
                                             nextEventID: nextEventID,
                                             theme: theme,
+                                            hideNoPlansHours: hideNoPlansHours,
                                             isPastEvent: isPastEvent,
                                             date: date,
                                             onEventTap: onEventTap
@@ -378,35 +337,6 @@ struct DayTimelineView: View {
     private var allDayEvents: [DayEvent] {
         schedule.events.filter(isAllDayEvent)
     }
-
-
-    private struct DaySection {
-        let title: String
-        let startHour: Int
-        let endHour: Int
-        let presetHour: Int
-        let subtitle: String
-    }
-
-    private func sectionForHour(_ hour: Int) -> DaySection? {
-        switch hour {
-        case 0..<6:
-            return DaySection(title: "Early", startHour: 0, endHour: 5, presetHour: 1, subtitle: "Nothing planned before morning.")
-        case 6..<12:
-            return DaySection(title: "Morning", startHour: 6, endHour: 11, presetHour: 6, subtitle: "Nothing planned this morning.")
-        case 12..<18:
-            return DaySection(title: "Afternoon", startHour: 12, endHour: 17, presetHour: 12, subtitle: "Nothing planned this afternoon.")
-        case 18..<24:
-            return DaySection(title: "Evening", startHour: 18, endHour: 23, presetHour: 18, subtitle: "Nothing planned this evening.")
-        default:
-            return nil
-        }
-    }
-
-    private func sectionIsEmpty(_ section: DaySection) -> Bool {
-        timedEvents.first(where: { section.startHour...section.endHour ~= $0.startHour }) == nil
-    }
-
 
     private func presetDate(for day: Date, hour: Int) -> Date {
         let calendar = Calendar.current
@@ -750,6 +680,30 @@ private struct TimelineSectionNoPlansCard: View {
     }
 }
 
+private struct TimelineEmptyDayState: View {
+    let theme: Theme
+    let minHeight: CGFloat
+    let onAdd: () -> Void
+
+    var body: some View {
+        VStack {
+            Spacer(minLength: 0)
+
+            TimelineSectionNoPlansCard(
+                title: "No events planned",
+                subtitle: "Nothing is scheduled for this day yet.",
+                theme: theme,
+                onAdd: onAdd
+            )
+            .frame(maxWidth: 420)
+
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: minHeight)
+    }
+}
+
 private struct TimelineNoPlansRow: View {
     let label: String
     let theme: Theme
@@ -770,6 +724,26 @@ private struct TimelineNoPlansRow: View {
         }
         .opacity(isPast ? 0.6 : 1.0)
         .saturation(isPast ? 0.2 : 1.0)
+    }
+}
+
+private struct TimelineHiddenGapDotsRow: View {
+    let theme: Theme
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { _ in
+                    Circle()
+                        .fill(theme.textMuted.opacity(0.55))
+                        .frame(width: 6, height: 6)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 14, alignment: .center)
     }
 }
 
@@ -806,7 +780,7 @@ private struct TimelineEventRow: View {
         }
         .opacity(isPast ? 0.6 : 1.0)
         .saturation(isPast ? 0.2 : 1.0)
-        .padding(.top, isNext ? 12 : 0)
+        .padding(.top, isNext && !overlapsPrev ? 12 : 0)
         .padding(.top, overlapsPrev ? -overlapAmount : 0)
         .padding(.bottom, overlapsNext ? -overlapAmount : 0)
         .zIndex(zIndex)
@@ -842,13 +816,15 @@ private struct EventCard: View {
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .foregroundStyle(isPast ? theme.textMuted : theme.textSecondary)
 
-                Text(event.durationLabel)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(theme.badgeBackground(for: event.color))
-                    .foregroundStyle(event.color)
-                    .clipShape(Capsule())
+                if event.durationMinutes > 0 {
+                    Text(event.durationLabel)
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(theme.badgeBackground(for: event.color))
+                        .foregroundStyle(event.color)
+                        .clipShape(Capsule())
+                }
             }
 
             Text(event.title)
@@ -889,6 +865,7 @@ private struct TimelineHourBlock: View {
     let currentEventID: UUID?
     let nextEventID: UUID?
     let theme: Theme
+    let hideNoPlansHours: Bool
     let isPastEvent: (DayEvent) -> Bool
     let date: Date
     let onEventTap: (DayEvent) -> Void
@@ -898,12 +875,18 @@ private struct TimelineHourBlock: View {
     var body: some View {
         Group {
             if events.isEmpty {
-                VStack(spacing: 12) {
+                if hideNoPlansHours {
+                    if shouldShowHiddenGapDotsForHour() {
+                        TimelineHiddenGapDotsRow(theme: theme)
+                    } else {
+                        EmptyView()
+                    }
+                } else {
                     TimelineNoPlansRow(label: hour.label, theme: theme, isPast: isPastTime(totalMinutes: hour.hour * 60))
                 }
             } else {
                 let orderedEvents = events.sorted { $0.startMinutes < $1.startMinutes }
-                VStack(spacing: 12) {
+                VStack(spacing: hideNoPlansHours ? 8 : 12) {
                     ForEach(Array(orderedEvents.enumerated()), id: \.element.id) { index, event in
                         let eventEnd = event.startMinutes + max(event.durationMinutes, 0)
                         let overlapsPrev = orderedEvents[..<index].contains { prev in
@@ -934,11 +917,15 @@ private struct TimelineHourBlock: View {
                         }
 
                         if shouldShowNoPlansResume(after: event, at: index, in: orderedEvents) {
-                            TimelineNoPlansRow(
-                                label: timeLabel(for: event.startMinutes + max(event.durationMinutes, 0)),
-                                theme: theme,
-                                isPast: isPastTime(totalMinutes: event.startMinutes + max(event.durationMinutes, 0))
-                            )
+                            if hideNoPlansHours {
+                                TimelineHiddenGapDotsRow(theme: theme)
+                            } else {
+                                TimelineNoPlansRow(
+                                    label: timeLabel(for: event.startMinutes + max(event.durationMinutes, 0)),
+                                    theme: theme,
+                                    isPast: isPastTime(totalMinutes: event.startMinutes + max(event.durationMinutes, 0))
+                                )
+                            }
                         }
                     }
                 }
@@ -974,6 +961,22 @@ private struct TimelineHourBlock: View {
         let hour = (totalMinutes / 60) % 24
         let minute = totalMinutes % 60
         return String(format: "%02d:%02d", hour, minute)
+    }
+
+    private func shouldShowHiddenGapDotsForHour() -> Bool {
+        let hourStart = hour.hour * 60
+        guard let previous = allTimedEvents
+            .filter({ $0.startMinutes + max($0.durationMinutes, 0) <= hourStart })
+            .max(by: { ($0.startMinutes + max($0.durationMinutes, 0)) < ($1.startMinutes + max($1.durationMinutes, 0)) }),
+              let next = allTimedEvents
+            .filter({ $0.startMinutes >= hourStart + 1 })
+            .min(by: { $0.startMinutes < $1.startMinutes }) else {
+            return false
+        }
+
+        let previousEnd = previous.startMinutes + max(previous.durationMinutes, 0)
+        guard previousEnd % 60 == 0 else { return false }
+        return previousEnd / 60 == hour.hour && previousEnd < next.startMinutes
     }
 
     private func isPastTime(totalMinutes: Int) -> Bool {

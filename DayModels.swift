@@ -88,6 +88,9 @@ extension DayEvent {
 
     func timeRange(on date: Date) -> String {
         let start = timeString(hour: startHour, minute: startMinute)
+        if durationMinutes == 0 {
+            return start
+        }
         let endTotalMinutes = startHour * 60 + startMinute + durationMinutes
         let endHour = (endTotalMinutes / 60) % 24
         let endMinute = endTotalMinutes % 60
@@ -336,6 +339,7 @@ final class LocalEventStore: ObservableObject {
             let updated = events.map { event -> DayEvent in
                 guard event.seriesID == seriesID else { return event }
                 return DayEvent(
+                    id: event.id,
                     date: day,
                     startMinutes: template.startMinutes,
                     durationMinutes: template.durationMinutes,
@@ -346,7 +350,7 @@ final class LocalEventStore: ObservableObject {
                     calendarName: template.calendarName,
                     repeatRule: template.repeatRule,
                     color: template.color,
-                    externalEventIdentifier: template.externalEventIdentifier,
+                    externalEventIdentifier: event.externalEventIdentifier ?? template.externalEventIdentifier,
                     seriesID: seriesID,
                     isLocal: true,
                     updatedAt: Date(),

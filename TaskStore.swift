@@ -2,9 +2,17 @@ import Foundation
 import SwiftUI
 import Combine
 
+struct TaskDayNote: Codable, Equatable {
+    let date: Date
+    var text: String
+    var updatedAt: Date
+    var isDeleted: Bool
+}
+
 @MainActor
 final class TaskStore: ObservableObject {
     private let storageKey = "TaskStore.tasksByDay.v1"
+    private let notesStorageKey = "TaskStore.notesByDay.v1"
     private let suggestionDismissKey = "TaskStore.suggestionDismissed.v1"
     private let widgetSyncKey = "TaskStore.widgetSync.v1"
     private let dayFormatter: DateFormatter = {
@@ -23,6 +31,11 @@ final class TaskStore: ObservableObject {
     }
 
     @Published private var reminderTasksByDay: [Date: [Task]] = [:]
+    @Published private var notesByDay: [Date: TaskDayNote] = [:] {
+        didSet {
+            persistNotes()
+        }
+    }
     @Published private var recentCompletionTimes: [UUID: Date] = [:]
 
     private var dismissedSuggestions: [UUID: TimeInterval] = [:] {
@@ -33,6 +46,7 @@ final class TaskStore: ObservableObject {
 
     init() {
         loadTasks()
+        loadNotes()
         loadDismissedSuggestions()
         syncFromWidgetIfNeeded()
     }
@@ -77,7 +91,14 @@ final class TaskStore: ObservableObject {
         }
     }
 
-    func addTask(_ text: String, priority: Task.Priority, date: Date, dueDate: Date? = nil, repeatRule: Task.RepeatRule? = nil) {
+    func addTask(
+        _ text: String,
+        priority: Task.Priority,
+        date: Date,
+        dueDate: Date? = nil,
+        dueTimeEnabled: Bool = false,
+        repeatRule: Task.RepeatRule? = nil
+    ) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         let day = Calendar.current.startOfDay(for: date)
@@ -92,6 +113,7 @@ final class TaskStore: ObservableObject {
                 date: day,
                 createdAt: now,
                 dueDate: dueDate,
+                dueTimeEnabled: dueDate == nil ? false : dueTimeEnabled,
                 repeatRule: repeatRule,
                 repeatAnchorDate: repeatRule == nil ? nil : day,
                 recurrenceID: recurrenceID,
@@ -100,6 +122,46 @@ final class TaskStore: ObservableObject {
             )
         )
         tasksByDay[day] = tasks
+    }
+
+    func noteText(for date: Date) -> String {
+        let day = Calendar.current.startOfDay(for: date)
+        guard let note = notesByDay[day], !note.isDeleted else { return "" }
+        return note.text
+    }
+
+    func updateNoteText(_ text: String, on date: Date) {
+        let day = Calendar.current.startOfDay(for: date)
+        let now = Date()
+        let isEmpty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+        if var existing = notesByDay[day] {
+            existing.text = isEmpty ? "" : text
+            existing.updatedAt = now
+            existing.isDeleted = isEmpty
+            notesByDay[day] = existing
+        } else if !isEmpty {
+            notesByDay[day] = TaskDayNote(date: day, text: text, updatedAt: now, isDeleted: false)
+        }
+    }
+
+    func localNotesForSync() -> [TaskDayNote] {
+        Array(notesByDay.values)
+    }
+
+    func reconcileSyncedNotes(_ notes: [TaskDayNote]) {
+        guard !notes.isEmpty else { return }
+        var updated = notesByDay
+
+        for remote in notes {
+            let day = Calendar.current.startOfDay(for: remote.date)
+            if let local = updated[day], local.updatedAt > remote.updatedAt {
+                continue
+            }
+            updated[day] = remote
+        }
+
+        notesByDay = updated
     }
 
     func toggle(_ task: Task, on date: Date) {
@@ -159,6 +221,7 @@ final class TaskStore: ObservableObject {
                 isCarriedOver: existing.isCarriedOver,
                 createdAt: existing.createdAt,
                 dueDate: existing.dueDate,
+                dueTimeEnabled: existing.dueTimeEnabled,
                 repeatRule: existing.repeatRule,
                 repeatAnchorDate: existing.repeatAnchorDate,
                 recurrenceID: existing.recurrenceID,
@@ -171,10 +234,37 @@ final class TaskStore: ObservableObject {
         }
     }
 
-    func updateDueDate(for taskID: UUID, on date: Date, dueDate: Date?) {
+    func updateDueDate(for taskID: UUID, on date: Date, dueDate: Date?, dueTimeEnabled: Bool) {
         let day = Calendar.current.startOfDay(for: date)
         _ = updateTaskLineage(for: taskID, on: day, updatedAt: Date()) {
             $0.dueDate = dueDate
+            $0.dueTimeEnabled = dueDate == nil ? false : dueTimeEnabled
+        }
+    }
+
+    func dueTasks(for date: Date) -> [Task] {
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: date)
+        let allTasks = tasksByDay.values.flatMap { $0 } + reminderTasksByDay.values.flatMap { $0 }
+        var latestByKey: [String: Task] = [:]
+
+        for task in allTasks {
+            guard !task.isDeleted, !task.isCompleted, let dueDate = task.dueDate else { continue }
+            guard calendar.isDate(calendar.startOfDay(for: dueDate), inSameDayAs: day) else { continue }
+            let key = task.lineageID?.uuidString ?? task.reminderID ?? task.id.uuidString
+            if let existing = latestByKey[key], existing.updatedAt > task.updatedAt {
+                continue
+            }
+            latestByKey[key] = task
+        }
+
+        return latestByKey.values.sorted { lhs, rhs in
+            let lhsDate = lhs.dueDate ?? day
+            let rhsDate = rhs.dueDate ?? day
+            if lhsDate != rhsDate {
+                return lhsDate < rhsDate
+            }
+            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
         }
     }
 
@@ -207,6 +297,7 @@ final class TaskStore: ObservableObject {
                 isCarriedOver: existing.isCarriedOver,
                 createdAt: existing.createdAt,
                 dueDate: existing.dueDate,
+                dueTimeEnabled: existing.dueTimeEnabled,
                 repeatRule: existing.repeatRule,
                 repeatAnchorDate: existing.repeatAnchorDate,
                 recurrenceID: existing.recurrenceID,
@@ -317,6 +408,7 @@ final class TaskStore: ObservableObject {
                     isCarriedOver: true,
                     createdAt: $0.createdAt,
                     dueDate: $0.dueDate,
+                    dueTimeEnabled: $0.dueTimeEnabled,
                     repeatRule: $0.repeatRule,
                     repeatAnchorDate: $0.repeatAnchorDate,
                     recurrenceID: $0.recurrenceID,
@@ -498,6 +590,20 @@ final class TaskStore: ObservableObject {
         writeWidgetSnapshot(for: Date())
     }
 
+    private func persistNotes() {
+        let keyedNotes = notesByDay.reduce(into: [String: TaskDayNote]()) { result, entry in
+            let key = dayFormatter.string(from: entry.key)
+            result[key] = entry.value
+        }
+
+        do {
+            let data = try JSONEncoder().encode(keyedNotes)
+            UserDefaults.standard.set(data, forKey: notesStorageKey)
+        } catch {
+            assertionFailure("Failed to persist notes: \(error)")
+        }
+    }
+
     private func loadTasks() {
         guard let data = UserDefaults.standard.data(forKey: storageKey) else { return }
         do {
@@ -511,6 +617,22 @@ final class TaskStore: ObservableObject {
             tasksByDay = normalizeTaskMetadata(in: repairDuplicateTaskIDs(in: restored))
         } catch {
             assertionFailure("Failed to load tasks: \(error)")
+        }
+    }
+
+    private func loadNotes() {
+        guard let data = UserDefaults.standard.data(forKey: notesStorageKey) else { return }
+        do {
+            let keyedNotes = try JSONDecoder().decode([String: TaskDayNote].self, from: data)
+            var restored: [Date: TaskDayNote] = [:]
+            for (key, note) in keyedNotes {
+                if let day = dayFormatter.date(from: key) {
+                    restored[Calendar.current.startOfDay(for: day)] = note
+                }
+            }
+            notesByDay = restored
+        } catch {
+            assertionFailure("Failed to load notes: \(error)")
         }
     }
 
@@ -586,6 +708,7 @@ final class TaskStore: ObservableObject {
                     isCarriedOver: existing.isCarriedOver,
                     createdAt: existing.createdAt,
                     dueDate: existing.dueDate,
+                    dueTimeEnabled: existing.dueTimeEnabled,
                     repeatRule: existing.repeatRule,
                     repeatAnchorDate: existing.repeatAnchorDate,
                     recurrenceID: existing.recurrenceID,
@@ -624,7 +747,8 @@ final class TaskStore: ObservableObject {
     func syncFromWidgetIfNeeded() {
         guard let snapshot = WidgetSharedStore.readTaskSnapshot() else { return }
         let lastSync = UserDefaults.standard.double(forKey: widgetSyncKey)
-        let updatedAt = WidgetSharedStore.taskSnapshotUpdatedAt()?.timeIntervalSince1970 ?? 0
+        guard let snapshotUpdatedAt = WidgetSharedStore.taskSnapshotUpdatedAt() else { return }
+        let updatedAt = snapshotUpdatedAt.timeIntervalSince1970
         guard updatedAt > lastSync else { return }
 
         if snapshot.tasks.isEmpty {
@@ -632,30 +756,21 @@ final class TaskStore: ObservableObject {
             return
         }
 
-        var updatedTasksByDay = tasksByDay
+        let snapshotTasksByID = Dictionary(uniqueKeysWithValues: snapshot.tasks.map { ($0.id, $0) })
+        var appliedChange = false
 
-        for widgetTask in snapshot.tasks {
-            var foundDay: Date? = nil
-            var foundIndex: Int? = nil
-
-            for (day, tasks) in tasksByDay {
-                if let index = tasks.firstIndex(where: { $0.id == widgetTask.id }) {
-                    foundDay = day
-                    foundIndex = index
-                    break
-                }
-            }
-
-            if let foundDay, let foundIndex, var tasks = updatedTasksByDay[foundDay] {
-                tasks[foundIndex].isCompleted = widgetTask.isCompleted
-                tasks[foundIndex].dueDate = widgetTask.dueDate
-                tasks[foundIndex].updatedAt = Date()
-                updatedTasksByDay[foundDay] = tasks
-            }
+        for task in tasksByDay.values.flatMap({ $0 }) {
+            guard let widgetTask = snapshotTasksByID[task.id] else { continue }
+            guard task.reminderID == nil else { continue }
+            guard task.isCompleted != widgetTask.isCompleted else { continue }
+            toggleTaskById(task.id, isCompleted: widgetTask.isCompleted, updatedAt: snapshotUpdatedAt)
+            appliedChange = true
         }
 
-        if !updatedTasksByDay.isEmpty {
-            tasksByDay = updatedTasksByDay
+        if appliedChange {
+            for day in Set(tasksByDay.keys) {
+                carryOverIfNeeded(to: day)
+            }
         }
 
         UserDefaults.standard.set(updatedAt, forKey: widgetSyncKey)
@@ -669,7 +784,9 @@ final class TaskStore: ObservableObject {
         let calendar = Calendar.current
         let day = calendar.startOfDay(for: date)
         let days = (0...2).compactMap { calendar.date(byAdding: .day, value: $0, to: day) }
-        let tasks = days.flatMap { combinedTasks(for: $0) }
+        let tasks = days.flatMap { day in
+            (tasksByDay[day] ?? []).filter { !$0.isDeleted && $0.reminderID == nil }
+        }
         let widgetTasks = tasks.map { task in
             WidgetTask(
                 id: task.id,
@@ -690,10 +807,12 @@ final class TaskStore: ObservableObject {
 
     func resetAllData() {
         tasksByDay = [:]
+        notesByDay = [:]
         reminderTasksByDay = [:]
         recentCompletionTimes = [:]
         dismissedSuggestions = [:]
         UserDefaults.standard.removeObject(forKey: storageKey)
+        UserDefaults.standard.removeObject(forKey: notesStorageKey)
         UserDefaults.standard.removeObject(forKey: suggestionDismissKey)
         UserDefaults.standard.removeObject(forKey: widgetSyncKey)
         let today = Calendar.current.startOfDay(for: Date())
@@ -703,16 +822,36 @@ final class TaskStore: ObservableObject {
     private func combinedTasks(for day: Date) -> [Task] {
         let local = (tasksByDay[day] ?? []).filter { !$0.isDeleted }
         let reminders = reminderTasksByDay[day] ?? []
-        var merged: [UUID: Task] = [:]
-        for task in local {
-            merged[task.id] = task
+        let completedToday = tasksByDay.values
+            .flatMap { $0 }
+            .filter {
+                !$0.isDeleted &&
+                $0.isCompleted &&
+                Calendar.current.isDate($0.updatedAt, inSameDayAs: day)
+            }
+
+        func taskKey(for task: Task) -> String {
+            if let reminderID = task.reminderID {
+                return "reminder:\(reminderID)"
+            }
+            if let lineageID = task.lineageID {
+                return "lineage:\(lineageID.uuidString)"
+            }
+            return "task:\(task.id.uuidString)"
+        }
+
+        var merged: [String: Task] = [:]
+
+        for task in completedToday {
+            merged[taskKey(for: task)] = task
         }
         for task in reminders {
-            if let existing = merged[task.id], existing.reminderID == nil {
-                continue
-            }
-            merged[task.id] = task
+            merged[taskKey(for: task)] = task
         }
+        for task in local {
+            merged[taskKey(for: task)] = task
+        }
+
         return Array(merged.values)
     }
 
@@ -743,6 +882,7 @@ final class TaskStore: ObservableObject {
                 isCarriedOver: false,
                 createdAt: now,
                 dueDate: nextDueDate,
+                dueTimeEnabled: task.dueTimeEnabled,
                 repeatRule: repeatRule,
                 repeatAnchorDate: nextDay,
                 recurrenceID: recurrenceID,
@@ -811,6 +951,7 @@ final class TaskStore: ObservableObject {
                 isCarriedOver: false,
                 createdAt: now,
                 dueDate: dueDateForNextOccurrence(from: latestTask, nextAnchorDate: nextAnchor),
+                dueTimeEnabled: latestTask.dueTimeEnabled,
                 repeatRule: repeatRule,
                 repeatAnchorDate: nextAnchor,
                 recurrenceID: recurrenceID,
@@ -867,7 +1008,10 @@ final class TaskStore: ObservableObject {
         let currentAnchor = recurringAnchorDate(for: task)
         let currentDueDate = calendar.startOfDay(for: dueDate)
         let dayDelta = calendar.dateComponents([.day], from: currentAnchor, to: currentDueDate).day ?? 0
-        return calendar.date(byAdding: .day, value: dayDelta, to: nextAnchorDate)
+        guard let shiftedDate = calendar.date(byAdding: .day, value: dayDelta, to: nextAnchorDate) else { return nil }
+        guard task.dueTimeEnabled else { return calendar.startOfDay(for: shiftedDate) }
+        let timeComponents = calendar.dateComponents([.hour, .minute, .second], from: dueDate)
+        return calendar.date(bySettingHour: timeComponents.hour ?? 0, minute: timeComponents.minute ?? 0, second: timeComponents.second ?? 0, of: shiftedDate)
     }
 
     private func legacyLineageKey(for task: Task) -> String {
